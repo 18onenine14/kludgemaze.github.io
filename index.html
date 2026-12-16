@@ -51,6 +51,13 @@ button,input,select{font:inherit}
 .panel input[type=color]{width:100%;height:30px;border:0;padding:0;background:none}
 .panel .sub{display:none;flex-direction:column;gap:6px;padding-left:8px;border-left:2px solid #e8dcc0}
 .panel .sub.open{display:flex}
+.eye{position:absolute;left:8px;bottom:8px;width:30px;height:30px;padding:0;border:0;background:var(--panel);color:var(--panel-fg);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:7;transition:opacity .2s}
+@media (pointer:coarse){.eye{bottom:64px}}
+.ui{transition:opacity .2s}
+.stage.uih .ui{opacity:0;pointer-events:none}
+.stage.uih .eye{opacity:0}
+.panel label.chk{flex-direction:row;align-items:center;gap:8px;cursor:pointer}
+.panel label.chk input{width:18px;height:18px;accent-color:#e8dcc0;margin:0}
 .panel .msg{font-size:13px;color:#e8c9a0;min-height:1.2em}
 p{margin:0;color:var(--dim);text-align:center;font-size:14px}
 </style>
@@ -58,22 +65,22 @@ p{margin:0;color:var(--dim);text-align:center;font-size:14px}
 <body>
 <div class="stage" id="stage">
 <canvas id="c"></canvas>
-<div class="mini" id="mini"><canvas id="m" width="21" height="21"></canvas><div class="cb"><span id="cox" title="X">0</span><span id="coy" title="Y">0</span></div></div>
+<div class="mini ui" id="mini"><canvas id="m" width="21" height="21"></canvas><div class="cb"><span id="cox" title="X">0</span><span id="coy" title="Y">0</span></div></div>
 <canvas id="bm"></canvas>
-<div class="bmi" id="bmi"><div class="cb"><span id="bcx">0</span><span id="bcy">0</span></div><div class="cb"><span id="rc">1</span></div></div>
-<div class="lt" id="lt">
+<div class="bmi ui" id="bmi"><div class="cb"><span id="bcx">0</span><span id="bcy">0</span></div><div class="cb"><span id="rc">1</span></div></div>
+<div class="lt ui" id="lt">
 <button id="menub">Menu</button>
 <button id="ab">Auto walk</button>
 <div class="row2" id="ab2"><button id="abe">Explore</button><button id="abo">Origin</button></div>
 <button class="mapbtn" id="mb">Map</button>
 </div>
-<div class="panel" id="pm">
+<div class="panel ui" id="pm">
 <h3>Menu <button class="x" id="pmx" aria-label="Close menu">&times;</button></h3>
 <button id="rb">Reset maze</button>
 <label>Volume <input type="range" id="vol" min="0" max="100" value="70"></label>
 <button id="dbb">Debug &#9656;</button>
 </div>
-<div class="panel" id="pd">
+<div class="panel ui" id="pd">
 <h3>Debug <button class="x" id="pdx" aria-label="Close debug menu">&times;</button></h3>
 <button id="dback">&#9666; Back</button>
 <button id="dw">Walk to &#9656;</button>
@@ -86,10 +93,12 @@ p{margin:0;color:var(--dim);text-align:center;font-size:14px}
 <button id="fr">Reset fog</button>
 </div>
 <label>Run speed <b id="rsv">5.5</b><input type="range" id="rs" min="2" max="16" step="0.5" value="5.5"></label>
+<label class="chk"><input type="checkbox" id="revall"> Show the whole map when it is opened</label>
 <div class="msg" id="dmsg"></div>
 </div>
-<div class="mt" id="mt"><button data-a="in">+</button><button data-a="out">&minus;</button><button data-a="fit">Fit</button><button data-a="me">Me</button><button data-a="close">Close</button></div>
-<div class="pad"><div><button data-k="ArrowLeft">&#9664;</button><button data-k="ArrowRight">&#9654;</button></div><div><button data-k="Sprint">&#187;</button><button data-k="ArrowUp">&#9650;</button><button data-k="ArrowDown">&#9660;</button></div></div>
+<div class="mt ui" id="mt"><button data-a="in">+</button><button data-a="out">&minus;</button><button data-a="fit">Fit</button><button data-a="me">Me</button><button data-a="close">Close</button></div>
+<div class="pad ui"><div><button data-k="ArrowLeft">&#9664;</button><button data-k="ArrowRight">&#9654;</button></div><div><button data-k="Sprint">&#187;</button><button data-k="ArrowUp">&#9650;</button><button data-k="ArrowDown">&#9660;</button></div></div>
+<button class="eye" id="eye" aria-label="Hide or show the interface" title="Hide / show the interface"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
 </div>
 <p>Arrow keys or WASD to walk, hold Shift to sprint, Q and E to sidestep, N for the minimap, M for the full map (drag to pan, scroll to zoom, click a tile to mark it). Auto walk can explore, head back to the origin, or, from the debug menu, walk to the nearest biome; any movement key takes control back. The maze never ends.</p>
 <script>
@@ -784,7 +793,7 @@ function update(dt){
     s=(keys.KeyE?1:0)-(keys.KeyQ?1:0);
   }
   const run=!bigMap&&(keys.ShiftLeft||keys.ShiftRight||keys.Sprint);
-  const spd=run?RUN:auto==='to'?RUN:auto?4:3;           // tiles per second
+  const spd=run||auto?RUN:3;                              // tiles per second (the run speed setting drives every auto walk too)
   const turnRate=2.2*Math.max(1,spd/3)*(auto?1.6:1);      // turning keeps up with speed
   const c0=Math.cos(P.a),n0=Math.sin(P.a);
   if(auto){const a=autoStep();if(a){f=a.f;const mt=turnRate*dt;P.a+=Math.max(-mt,Math.min(mt,a.da))}}
@@ -938,9 +947,10 @@ function render(){
   ctx.putImageData(img,0,0);
 }
 // 0 = not shown, 1 = explored, 2 = unexplored exit (drawn faded); matches the full map
-function tileSeen(tx,ty){
+function tileSeen(tx,ty,all){
   const ox=tx&1,oy=ty&1;
   if(wall(tx,ty))return 0;
+  if(all)return 1; // debug: show everything that exists
   if(!ox&&!oy){ // open pillar inside a big room: seen like a doorway, judged by the four cells around it
     const cx=(tx>>1)-1,cy=(ty>>1)-1;let n=0;
     for(let i=0;i<4;i++)if(seen.has(K(cx+(i&1),cy+(i>>1))))n++;
@@ -957,6 +967,7 @@ function tileSeen(tx,ty){
   const s=(seen.has(a)?1:0)+(seen.has(b)?1:0);
   return s===2?1:s===1?2:0;
 }
+let revealAll=false; // debug toggle: the full map shows every generated tile, not just the ones you have seen
 const bmi=document.getElementById('bmi'),bcx=document.getElementById('bcx'),bcy=document.getElementById('bcy'),rcEl=document.getElementById('rc');
 const setTxt=(el,v)=>{v=''+v;if(el.textContent!==v)el.textContent=v};
 function drawMap(){
@@ -987,7 +998,7 @@ const zoomBy=f=>zoomAt(bm.clientWidth/2,bm.clientHeight/2,f);
 function markAt(cx,cy){
   const r=bm.getBoundingClientRect(),w=bm.clientWidth,h=bm.clientHeight;
   const tx=Math.floor((cx-r.left-w/2)/view.t+view.vx),ty=Math.floor((cy-r.top-h/2)/view.t+view.vy);
-  if(!tileSeen(tx,ty))return;
+  if(!tileSeen(tx,ty,revealAll))return;
   const k=K(tx,ty);
   if(marks.has(k))marks.delete(k);else marks.set(k,[tx,ty]);
 }
@@ -1035,38 +1046,51 @@ mt.addEventListener('click',e=>{
   else bigMap=false;
 });
 document.getElementById('mb').addEventListener('click',()=>{bigMap=!bigMap});
+const unK=k=>{let y=k%100003;if(y>50001)y-=100003;else if(y<-50001)y+=100003;return {x:(k-y)/100003,y}};
+// the map tiles are drawn to an off-screen layer that is only redrawn when something changes; each frame just blits it and draws the player
+const layer=document.createElement('canvas');let layerKey='',bbKey='',bbList=[],bbox=[0,0,0,0];
 function drawBig(){
   bm.style.display=bigMap?'block':'none';mt.style.display=bigMap?'flex':'none';if(!bigMap)return;
-  const w=bm.clientWidth,h=bm.clientHeight;
+  const w=bm.clientWidth,h=bm.clientHeight,all=revealAll;
   if(bm.width!==w||bm.height!==h){bm.width=w;bm.height=h}
-  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
-  for(const c of seenList){x0=Math.min(x0,c.x);x1=Math.max(x1,c.x);y0=Math.min(y0,c.y);y1=Math.max(y1,c.y)}
+  const k0=w+','+h+','+all+','+(all?cells.size:seenList.length);
+  if(k0!==bbKey){
+    bbKey=k0;bbList=all?[...cells.keys()].map(unK):seenList.slice();
+    let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+    for(const c of bbList){x0=Math.min(x0,c.x);x1=Math.max(x1,c.x);y0=Math.min(y0,c.y);y1=Math.max(y1,c.y)}
+    bbox=[x0,y0,x1,y1];
+  }
   if(view.fit){
-    const tw=2*(x1-x0)+5,th=2*(y1-y0)+5;
-    view.t=Math.max(3,Math.min(28,(w-60)/tw,(h-60)/th));
+    const [x0,y0,x1,y1]=bbox,tw=2*(x1-x0)+5,th=2*(y1-y0)+5;
+    view.t=Math.max(all?1:3,Math.min(28,(w-60)/tw,(h-60)/th));
     view.vx=2*x0-1+tw/2;view.vy=2*y0-1+th/2;
   }
-  const t=view.t,vx=view.vx,vy=view.vy;
-  bx.fillStyle='#1b150d';bx.fillRect(0,0,w,h);
-  const gx=tx=>Math.floor((tx-vx)*t+w/2),gy=ty=>Math.floor((ty-vy)*t+h/2);
-  const rect=(tx,ty,dim,col)=>{
-    const X=gx(tx),Y=gy(ty),X2=gx(tx+1),Y2=gy(ty+1);
-    if(X2<0||Y2<0||X>w||Y>h)return;
-    bx.globalAlpha=dim?.45:1;bx.fillStyle=col||tileCol(tx,ty);
-    bx.fillRect(X,Y,X2-X,Y2-Y);
-  };
-  for(const c of seenList){
-    const rx=2*c.x+1,ry=2*c.y+1,b=cells.get(K(c.x,c.y));
-    rect(rx,ry,0);
-    if(roomSet.has(K(c.x,c.y)))for(let i=0;i<4;i++){const qx=rx+(i&1?1:-1),qy=ry+(i&2?1:-1),s=tileSeen(qx,qy);if(s)rect(qx,qy,s>1)}
-    for(const o of DIRS)if(b&o[2]){
-      const sn=seen.has(K(c.x+o[0],c.y+o[1]));
-      rect(rx+o[0],ry+o[1],!sn);
-      if(!sn)rect(rx+2*o[0],ry+2*o[1],1);
+  const t=view.t,vx=view.vx,vy=view.vy,lk=k0+','+marks.size+','+t+','+vx+','+vy;
+  if(lk!==layerKey){
+    layerKey=lk;layer.width=w;layer.height=h;
+    const lx=layer.getContext('2d');
+    lx.fillStyle='#1b150d';lx.fillRect(0,0,w,h);
+    const gx=tx=>Math.floor((tx-vx)*t+w/2),gy=ty=>Math.floor((ty-vy)*t+h/2);
+    const rect=(tx,ty,dim,col)=>{
+      const X=gx(tx),Y=gy(ty),X2=gx(tx+1),Y2=gy(ty+1);
+      if(X2<0||Y2<0||X>w||Y>h)return;
+      lx.globalAlpha=dim?.45:1;lx.fillStyle=col||tileCol(tx,ty);
+      lx.fillRect(X,Y,Math.max(1,X2-X),Math.max(1,Y2-Y));
+    };
+    for(const c of bbList){
+      const rx=2*c.x+1,ry=2*c.y+1,b=cells.get(K(c.x,c.y));
+      rect(rx,ry,0);
+      if(roomSet.has(K(c.x,c.y)))for(let i=0;i<4;i++){const qx=rx+(i&1?1:-1),qy=ry+(i&2?1:-1),s=tileSeen(qx,qy,all);if(s)rect(qx,qy,s>1)}
+      for(const o of DIRS)if(b&o[2]){
+        const sn=all||seen.has(K(c.x+o[0],c.y+o[1]));
+        rect(rx+o[0],ry+o[1],!sn);
+        if(!sn)rect(rx+2*o[0],ry+2*o[1],1);
+      }
     }
+    for(const m of marks.values())rect(m[0],m[1],0,'#ff2d2d');
+    lx.globalAlpha=1;
   }
-  for(const m of marks.values())rect(m[0],m[1],0,'#ff2d2d');
-  bx.globalAlpha=1;
+  bx.drawImage(layer,0,0);
   const sx=(P.x-vx)*t+w/2,sy=(P.y-vy)*t+h/2,r=Math.max(3,t*.3);
   bx.fillStyle='#14110c';bx.beginPath();bx.arc(sx,sy,r+2,0,7);bx.fill();
   bx.fillStyle=bx.strokeStyle='#ffffff';bx.lineWidth=2;
@@ -1119,6 +1143,9 @@ fd.addEventListener('input',()=>{FOG.dist=+fd.value;showFog()});
 fn.addEventListener('input',()=>{FOG.dens=+fn.value;showFog()});
 fc.addEventListener('input',()=>setFogColor(fc.value));
 document.getElementById('fr').addEventListener('click',()=>{fd.value=1;fn.value=1;fc.value='#000000';FOG.dist=1;FOG.dens=1;setFogColor('#000000');showFog()});
+document.getElementById('revall').addEventListener('change',e=>{revealAll=e.target.checked;view.fit=true});
+// the eye: hides the whole interface (including itself) and brings it back
+document.getElementById('eye').addEventListener('click',e=>{e.currentTarget.blur();stage.classList.toggle('uih')});
 const rs=document.getElementById('rs');
 rs.addEventListener('input',()=>{RUN=+rs.value;document.getElementById('rsv').textContent=(+rs.value).toFixed(1)});
 
