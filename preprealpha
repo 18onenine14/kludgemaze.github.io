@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Endless Maze (Copy)</title>
+<meta name="claude:search" content="A first-person 3D maze game in the style of the old Windows 3D Maze screensaver, with brick walls and a checkered floor. The maze generates itself endlessly as you walk, so there is no exit. Play with the keyboard or on-screen buttons; a small map shows where you have been. Four kinds of area (brick courtyard, black-and-white tiled halls with long corridors and pastel red, blue or green painted walls, hedge maze, and a rare very long corridor made of TV static), with square padded-cell rooms from 3x3 to 13x13 tucked in among them change as you explore, with footstep sounds. Resembles a retro raycaster. An auto walker can explore the maze by itself or walk you back to the start.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@700&display=swap">
+<style>
+:root{--bg:#e9e2d0;--fg:#2b241a;--dim:#6e6552;--panel:rgba(30,22,12,.72);--panel-fg:#f3e9d2;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#14110c;--fg:#efe6d0;--dim:#9a8f78}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#14110c;--fg:#efe6d0;--dim:#9a8f78}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.4 Georgia,"Times New Roman",serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px;overflow:hidden}
+.stage{position:relative;width:min(100%,calc((100vh - 70px)*1.6));aspect-ratio:8/5;border:4px solid #3a2b17;background:#000}
+#c{width:100%;height:100%;display:block;image-rendering:pixelated}
+.mini{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;align-items:flex-end}
+#m{display:block;width:109px;height:109px;image-rendering:pixelated;border:2px solid #e8dcc0;background:#1b150d}
+#co{margin-top:4px;display:flex;gap:4px;width:109px}
+#co span{flex:1;min-width:0;overflow:hidden;background:var(--panel);color:var(--panel-fg);border:2px solid #e8dcc0;font:700 18px/1 "Atkinson Hyperlegible",Verdana,Tahoma,sans-serif;padding:6px 2px;text-align:center;white-space:nowrap}
+.lt{position:absolute;left:8px;top:8px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.lt button{border:0;background:var(--panel);color:var(--panel-fg);padding:6px 12px;font:inherit;cursor:pointer}
+.lt button.on{background:#e8dcc0;color:#2b241a}
+.pad{position:absolute;left:0;right:0;bottom:6px;display:none;justify-content:space-between;padding:0 10px}
+.pad div{display:flex;gap:8px}
+.pad button{width:48px;height:48px;border:0;background:var(--panel);color:var(--panel-fg);font-size:20px;touch-action:none}
+@media (pointer:coarse){.pad{display:flex}}
+#bm{position:absolute;inset:0;width:100%;height:100%;display:none;background:#1b150d;touch-action:none;cursor:crosshair}
+.mt{position:absolute;right:8px;top:8px;display:none;gap:6px}
+.mt button{border:0;background:var(--panel);color:var(--panel-fg);padding:8px 14px;font:inherit;font-size:16px;min-width:44px;cursor:pointer}
+.lt .mapbtn{display:none}
+@media (pointer:coarse){.lt .mapbtn{display:block}}
+p{margin:0;color:var(--dim);text-align:center;font-size:14px}
+</style>
+</head>
+<body>
+<div class="stage">
+<canvas id="c"></canvas>
+<div class="mini" id="mini"><canvas id="m" width="21" height="21"></canvas><div id="co"><span id="cox" title="X">0</span><span id="coy" title="Y">0</span></div></div>
+<canvas id="bm"></canvas>
+<div class="lt"><button id="rb">Reset maze</button><button id="ab">Auto walk</button><button id="hb">Walk to 0, 0</button><button class="mapbtn" id="mb">Map</button></div>
+<div class="mt" id="mt"><button data-a="in">+</button><button data-a="out">&minus;</button><button data-a="fit">Fit</button><button data-a="me">Me</button><button data-a="close">Close</button></div>
+<div class="pad"><div><button data-k="ArrowLeft">&#9664;</button><button data-k="ArrowRight">&#9654;</button></div><div><button data-k="Sprint">&#187;</button><button data-k="ArrowUp">&#9650;</button><button data-k="ArrowDown">&#9660;</button></div></div>
+</div>
+<p>Arrow keys or WASD to walk, hold Shift to sprint, Q and E to sidestep, N for the minimap, M for the full map (drag to pan, scroll to zoom, click a tile to mark it), F to mute footsteps. Use Auto walk to explore on its own, or Walk to 0, 0 to head back to the start; any movement key takes control back. The maze never ends.</p>
+<script>
+const W=320,H=200,T=64,cv=document.getElementById('c'),ctx=cv.getContext('2d');
+cv.width=W;cv.height=H;
+const img=ctx.createImageData(W,H),buf=new Uint32Array(img.data.buffer);
+const mc=document.getElementById('m'),mx2=mc.getContext('2d');
+const mini=document.getElementById('mini'),coX=document.getElementById('cox'),coY=document.getElementById('coy');
+
+/* ---------- textures ---------- */
+const cl=v=>v<0?0:v>255?255:v|0;
+const rgb=(r,g,b)=>(255<<24)|(cl(b)<<16)|(cl(g)<<8)|cl(r);
+function noise(x,y,s){let h=(x*374761393+y*668265263+s*1274126177)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295}
+function mk(fn){const t=new Uint32Array(T*T);for(let y=0;y<T;y++)for(let x=0;x<T;x++)t[y*T+x]=fn(x,y);return t}
+function blocks(bw,bh,base,mortar,seed){return mk((x,y)=>{
+  const row=Math.floor(y/bh),off=(row&1)*(bw>>1),bx=(x+off)%bw,by=y%bh,col=Math.floor((x+off)/bw);
+  if(by<2||bx<2)return rgb(mortar[0],mortar[1],mortar[2]);
+  const k=.72+.5*noise(col,row,seed)+(noise(x,y,seed+5)-.5)*.18;
+  return rgb(base[0]*k,base[1]*k,base[2]*k)})}
+const FT=96; // floor and ceiling textures cover 2 world units
+function mkF(fn){const t=new Uint32Array(FT*FT);for(let y=0;y<FT;y++)for(let x=0;x<FT;x++)t[y*FT+x]=fn(x,y);return t}
+// floor tiles are 1/3 of a unit (16px of 96) so they always line up with the wall grid
+function floorT(a,b,g,rand,seed){return mkF((x,y)=>{
+  const tx=x>>4,ty=y>>4,k=1+(noise(x,y,seed)-.5)*.12;
+  if((x&15)===0||(y&15)===0)return rgb(g[0]*k,g[1]*k,g[2]*k);
+  const c=rand?noise(tx,ty,seed+1)<.5:((tx+ty)&1),tk=k*(rand?.85+.3*noise(tx,ty,seed+2):1),q=c?a:b;
+  return rgb(q[0]*tk,q[1]*tk,q[2]*tk)})}
+function ceilT(a,g,seed){return mkF((x,y)=>{const e=x%48<2||y%48<2,k=1+(noise(x,y,seed)-.5)*.08;return e?rgb(g[0],g[1],g[2]):rgb(a[0]*k,a[1]*k,a[2]*k)})}
+
+/* ---------- biomes ---------- */
+// astro-turf floor: 1/3-unit tiles of synthetic grass with streaky blades and thin seams
+const turf=mkF((x,y)=>{
+  const tx=x>>4,ty=y>>4,edge=(x&15)===0||(y&15)===0;
+  const k=(.9+.2*noise(tx,ty,51))*(.72+.5*noise(x,y>>1,52)*(.6+.4*noise(x>>1,y,53)));
+  return edge?rgb(34*k,78*k,30*k):rgb(70*k,152*k,54*k);
+});
+// painted sky ceiling: soft clouds on blue, wrapping every 2 units, with faint tile joints every unit
+function vnoise(x,y,c,seed){
+  const n=FT/c,gx=x/c,gy=y/c,x0=Math.floor(gx),y0=Math.floor(gy),fx=gx-x0,fy=gy-y0;
+  const sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy),h=(i,j)=>noise(((i%n)+n)%n,((j%n)+n)%n,seed);
+  return (h(x0,y0)*(1-sx)+h(x0+1,y0)*sx)*(1-sy)+(h(x0,y0+1)*(1-sx)+h(x0+1,y0+1)*sx)*sy;
+}
+const skyCeil=mkF((x,y)=>{
+  if(x%48===0||y%48===0)return rgb(62,96,146);
+  const cv=vnoise(x,y,32,41)*.65+vnoise(x,y,16,42)*.35,cloud=Math.max(0,Math.min(1,(cv-.48)*3.2)),tint=vnoise(x,y,48,43);
+  const r=70+50*tint,g=140+45*tint,b=225+15*tint;
+  return rgb(r+(250-r)*cloud,g+(250-g)*cloud,b+(252-b)*cloud);
+});
+
+// quilted padded-cell panels: ps = panel size in px; each panel is puffy with a stitched seam and a tufted button
+function quilt(ps,base,seam,seed){return (x,y)=>{
+  const u=x%ps,v=y%ps,h=(ps-1)/2,dx=(u-h)/(h+.5),dy=(v-h)/(h+.5),d=Math.max(Math.abs(dx),Math.abs(dy));
+  const n=1+(noise(x,y,seed)-.5)*.05;
+  if(u===0||v===0)return rgb(seam[0]*n,seam[1]*n,seam[2]*n);
+  const r=Math.hypot(u-h,v-h);
+  if(r<ps*.07)return rgb(base[0]*.86*n,base[1]*.86*n,base[2]*.86*n);
+  let k=1.08-.42*d*d-(dx+dy)*.05;
+  if(r<ps*.15)k*=.93;
+  return rgb(base[0]*k*n,base[1]*k*n,base[2]*k*n);
+}}
+const padWall=mk(quilt(32,[226,222,208],[118,114,104],31));   // panels 1/2 unit
+const padFlat=mkF(quilt(24,[226,222,208],[118,114,104],31));  // floor and ceiling: same look and half-unit panels as the walls
+
+// painted plaster wall in a flat pastel colour, with a faint roller texture and a white baseboard
+function paintedWall(c,seed){return mk((x,y)=>{
+  const n=1+(noise(x,y,seed)-.5)*.04+(noise(x>>3,y>>2,seed+1)-.5)*.05;
+  if(y>=59)return rgb(238*n,236*n,230*n);
+  if(y===58)return rgb(c[0]*.78,c[1]*.78,c[2]*.78);
+  return rgb(c[0]*n,c[1]*n,c[2]*n);
+})}
+// drop ceiling on the wall grid: every world unit (48px) holds 3x3 acoustic tiles (16px each) in a metal grid; rooms (the odd units, px 48-95 of the texture) get a ribbed light panel in their centre tile
+function dropCeil(seed){return mkF((x,y)=>{
+  const u=x&15,v=y&15;
+  if(u===0||v===0)return rgb(120,122,126);
+  if(x>=64&&x<80&&y>=64&&y<80){
+    if(u<3||v<3||u>13||v>13)return rgb(196,198,200);
+    const k=1-((u>>1)&1)*.05;
+    return rgb(255*k,252*k,238*k);
+  }
+  const k=1+(noise(x,y,seed)-.5)*.1+(noise(x>>1,y>>1,seed+1)-.5)*.06;
+  return rgb(232*k,230*k,222*k);
+})}
+// hedge: dense clipped leaves with dark gaps and a few sunlit leaf tips
+const hedgeWall=mk((x,y)=>{
+  const a=noise(x>>1,y>>1,61),b=noise(x,y,62),c=noise((x+3)>>2,(y+1)>>2,63);
+  if(a<.16)return rgb(10,28,14);
+  const k=.5+.5*a+.4*c+.2*b;
+  if(b>.93)return rgb(91*k,125*k,45*k);
+  return rgb(38*k,100*k,38*k);
+});
+// gravel path: pale speckled stones with a few dark pebbles
+const gravel=mkF((x,y)=>{
+  const a=noise(x,y,64),b=noise(x>>1,y>>1,65),s=.75+.35*noise(x>>3,y>>3,66);
+  if(a>.93)return rgb(110*s,100*s,84*s);
+  const k=s*(.7+.9*a*b);
+  return rgb(196*k,178*k,142*k);
+});
+const ZONE=20; // biome size in tiles (even, so borders sit on the tile grid)
+const BIOMES=[
+ {wall:blocks(32,16,[168,72,48],[150,140,124],1),floor:turf,ceil:skyCeil,fog:12,step:1}, // brick courtyard
+ {wall:paintedWall([238,160,156],71),floor:floorT([238,238,234],[30,30,34],[150,150,152],0,15),ceil:dropCeil(16),fog:15,step:1}, // tiled hall: split into red, blue and green wall variants (see HALLS below); black and white floor, drop ceiling with light panels
+ {wall:hedgeWall,floor:gravel,ceil:skyCeil,fog:13,step:2}, // hedge maze: clipped hedges, gravel path, open sky
+ // ice vault, removed for now (map color #9fd0ea, style {run:5,straight:.45,loop:.1}): {wall:blocks(32,32,[150,190,216],[214,232,244],5),floor:floorT([200,222,238],[150,184,208],[230,244,252],0,19),ceil:ceilT([120,160,196],[200,222,238],20),fog:14,step:2}
+];
+const BCOL=['#c0603f','#d6b46e','#4f9a45'];BIOMES.forEach((b,i)=>b.col=BCOL[i]);
+// generation style per biome: run = longest straight hallway, straight = chance to keep going straight, loop = chance to open a loop
+const STYLE=[{run:6,straight:.5,loop:.04},{run:12,straight:.85,loop:.03,longOK:1},{run:5,straight:.55,loop:.03}];
+BIOMES.forEach((b,i)=>Object.assign(b,STYLE[i]));
+// the tiled hall comes in three pastel wall colours; only the wall texture and map colour differ
+const HALLS=[
+  Object.assign({},BIOMES[1],{wall:paintedWall([238,160,156],71),col:'#ee9f9a'}),
+  Object.assign({},BIOMES[1],{wall:paintedWall([158,196,238],72),col:'#9ec4ee'}),
+  Object.assign({},BIOMES[1],{wall:paintedWall([166,222,170],73),col:'#a6deaa'})
+];
+// the padded cell is not a zone biome any more: it is a single room (see roomZone) that gets these textures
+const PADDED={wall:padWall,floor:padFlat,ceil:padFlat,fog:11,step:3,col:'#e4dfd0'};
+// rare biome: one long corridor of TV static (see stripZone below). Its three textures are refilled with fresh noise about 16 times a second.
+const STATIC={fog:26,step:2,run:9999,straight:1,loop:0,longOK:1,col:'#b4b4b4',wall:new Uint32Array(T*T),floor:new Uint32Array(FT*FT),ceil:new Uint32Array(FT*FT)};
+let fuzzAt=-1e9;
+function fuzz(t){
+  if(t-fuzzAt<60)return;fuzzAt=t;
+  const w=STATIC.wall,f=STATIC.floor,c=STATIC.ceil;
+  for(let i=0;i<w.length;i++){const v=Math.random()*255;w[i]=rgb(v,v,v)}
+  for(let i=0;i<f.length;i++){const v=Math.random()*140,u=95+Math.random()*160;f[i]=rgb(v,v,v);c[i]=rgb(u,u,u)}
+}
+fuzz(0);
+const bcache={};
+function biomeAt(zx,zy){const k=zx*4099+zy;let b=bcache[k];if(b===undefined){
+  if(stripZone(zx,zy))b=STATIC;
+  else{b=BIOMES[zx===0&&zy===0?0:Math.floor(noise(zx,zy,21)*BIOMES.length)%BIOMES.length];if(b===BIOMES[1])b=HALLS[Math.floor(noise(zx,zy,22)*HALLS.length)%HALLS.length]}
+  bcache[k]=b}return b}
+
+/* ---------- endless maze ---------- */
+const K=(x,y)=>x*100003+y;
+const cells=new Map(); // cell -> bitmask of open sides: 1 N, 2 E, 4 S, 8 W
+const roomSet=new Set(); // cells that belong to a big open room (the pillars between four of them are removed)
+const DIRS=[[0,-1,1,4],[1,0,2,8],[0,1,4,1],[-1,0,8,2]];
+const R=6; let active=[{x:0,y:0}];
+cells.set(K(0,0),0);
+const MAX_STRAIGHT=14;  // absolute cap; each biome sets its own lower limit
+const LONG=4;          // a hallway this many rooms or more counts as long
+const LONG_GAP=6;      // no other long hallway may start within this many rooms
+const longSpots=[];
+function straightBack(x,y,di){
+  const ob=DIRS[(di+2)%4];let n=0;
+  while(n<MAX_STRAIGHT&&(cells.get(K(x,y))&ob[2])){x+=ob[0];y+=ob[1];n++}
+  return n;
+}
+const cellBiome=c=>biomeAt(Math.floor((2*c.x+1)/ZONE),Math.floor((2*c.y+1)/ZONE));
+function allowed(c,di){
+  const o=DIRS[di],sz=stripZone(Math.floor((c.x+o[0])/10),Math.floor((c.y+o[1])/10));
+  // a strip zone holds nothing but its one straight corridor: the target must sit on the corridor line and be reached along it
+  if(sz&&!(sz.h?(c.y+o[1]===sz.line&&o[1]===0):(c.x+o[0]===sz.line&&o[0]===0)))return false;
+  const B=cellBiome(c),len=straightBack(c.x,c.y,di)+2;
+  if(len>B.run)return false;
+  if(len===LONG&&!B.longOK)for(const h of longSpots)if(Math.max(Math.abs(h.x-c.x),Math.abs(h.y-c.y))<=LONG_GAP)return false;
+  return true;
+}
+/* ---------- big rooms and the rare static corridor ---------- */
+// a pillar (even,even tile) is removed when the four cells around it belong to one room and are joined to each other
+function pillarOpen(tx,ty){
+  const cx=(tx>>1)-1,cy=(ty>>1)-1,a=K(cx,cy);
+  if(!roomSet.has(a)||!roomSet.has(K(cx+1,cy))||!roomSet.has(K(cx,cy+1))||!roomSet.has(K(cx+1,cy+1)))return false;
+  const ba=cells.get(a);
+  return !!((ba&2)&&(ba&4)&&(cells.get(K(cx+1,cy))&4)&&(cells.get(K(cx,cy+1))&2));
+}
+// strips: the world is cut into 8x8-zone blocks; some blocks hold one straight corridor 6 zones (60 rooms) long, horizontal or vertical
+const STRIP_P=.35,STRIP_Z=6,SUPER=8,scache={};
+function superStrip(SX,SY){
+  const k=SX*4099+SY;let s=scache[k];
+  if(s===undefined){
+    s=null;
+    if((SX||SY)&&noise(SX,SY,31)<STRIP_P)s={h:noise(SX,SY,32)<.5,r:Math.floor(noise(SX,SY,33)*SUPER),a:Math.floor(noise(SX,SY,34)*(SUPER-STRIP_Z+1))};
+    scache[k]=s;
+  }
+  return s;
+}
+// is this zone part of a strip? if so, where is its corridor line (a cell row or column)
+function stripZone(zx,zy){
+  const SX=Math.floor(zx/SUPER),SY=Math.floor(zy/SUPER),s=superStrip(SX,SY);
+  if(!s)return null;
+  const lx=zx-SX*SUPER,ly=zy-SY*SUPER;
+  if(s.h)return ly===s.r&&lx>=s.a&&lx<s.a+STRIP_Z?{h:true,line:zy*10+5}:null;
+  return lx===s.r&&ly>=s.a&&ly<s.a+STRIP_Z?{h:false,line:zx*10+5}:null;
+}
+// padded-cell rooms: some zones hold one square padded room, 2 to 7 cells (3 to 13 tiles) on a side, at a fixed spot in the zone.
+// A room is a block of cells joined together, so its pillars are removed; the rest of the zone is whatever biome the zone rolled.
+const ROOM_P=.3,rcache={};
+function roomZone(zx,zy){
+  const k=zx*4099+zy;let r=rcache[k];
+  if(r===undefined){
+    r=null;
+    if((zx||zy)&&!stripZone(zx,zy)&&noise(zx,zy,81)<ROOM_P){
+      const n=2+Math.min(5,Math.floor(noise(zx,zy,82)*6)),x=zx*10+Math.floor(noise(zx,zy,83)*(11-n)),y=zy*10+Math.floor(noise(zx,zy,84)*(11-n));
+      r={x,y,n,wx0:2*x+1,wx1:2*(x+n),wy0:2*y+1,wy1:2*(y+n)}; // cell block, and its open tiles [wx0,wx1) x [wy0,wy1)
+    }
+    rcache[k]=r;
+  }
+  return r;
+}
+function roomAtCell(cx,cy){
+  const r=roomZone(Math.floor(cx/10),Math.floor(cy/10));
+  return r&&cx>=r.x&&cx<r.x+r.n&&cy>=r.y&&cy<r.y+r.n?r:null;
+}
+function padTile(tx,ty){
+  const r=roomZone(Math.floor(tx/ZONE),Math.floor(ty/ZONE));
+  return !!r&&tx>=r.wx0&&tx<r.wx1&&ty>=r.wy0&&ty<r.wy1;
+}
+const tileCol=(tx,ty)=>padTile(tx,ty)?PADDED.col:biomeAt(Math.floor(tx/ZONE),Math.floor(ty/ZONE)).col;
+// build the whole room at once, then open 2 to 4 extra doors from random edge cells out into the maze
+function buildRoom(rm){
+  const keys=new Set();
+  for(let i=0;i<rm.n;i++)for(let j=0;j<rm.n;j++)keys.add(K(rm.x+i,rm.y+j));
+  for(let i=0;i<rm.n;i++)for(let j=0;j<rm.n;j++){
+    const x=rm.x+i,y=rm.y+j,k=K(x,y);
+    let bits=cells.get(k)||0;
+    for(const d of DIRS)if(keys.has(K(x+d[0],y+d[1])))bits|=d[2];
+    cells.set(k,bits);roomSet.add(k);
+  }
+  const ex=[];
+  for(let i=0;i<rm.n;i++)for(let j=0;j<rm.n;j++)for(const d of DIRS){
+    const x=rm.x+i,y=rm.y+j,tx=x+d[0],ty=y+d[1];
+    if(!keys.has(K(tx,ty))&&!roomAtCell(tx,ty)&&!stripZone(Math.floor(tx/10),Math.floor(ty/10)))ex.push([x,y,d,tx,ty]);
+  }
+  ex.sort(()=>Math.random()-.5);
+  const want=2+Math.floor(Math.random()*3);let made=0;
+  for(const [x,y,d,tx,ty] of ex){
+    if(made>=want)break;
+    const k=K(x,y),tk=K(tx,ty);
+    if(cells.get(k)&d[2])continue; // already open: this is the way in
+    cells.set(k,cells.get(k)|d[2]);
+    if(cells.has(tk))cells.set(tk,cells.get(tk)|d[3]);
+    else{cells.set(tk,d[3]);active.push({x:tx,y:ty})}
+    made++;
+  }
+}
+let failKey=null;
+function grow(pcx,pcy){
+  const near=c=>Math.max(Math.abs(c.x-pcx),Math.abs(c.y-pcy))<=R;
+  const free=c=>{const r=[];DIRS.forEach((o,di)=>{if(!cells.has(K(c.x+o[0],c.y+o[1]))&&allowed(c,di))r.push(di)});return r};
+  let pick=-1;
+  for(let t=0;t<30&&pick<0&&active.length;t++){
+    const i=Math.random()<.35?active.length-1-Math.floor(Math.random()*Math.min(4,active.length)):Math.floor(Math.random()*active.length);
+    if(near(active[i])&&free(active[i]).length)pick=i;
+  }
+  if(pick<0){
+    const kk=K(pcx,pcy);
+    if(failKey===kk)return false;
+    active=active.filter(c=>free(c).length);
+    const el=[];
+    active.forEach((c,i)=>{if(near(c))el.push(i)});
+    if(!el.length){failKey=kk;return false}
+    pick=el[Math.floor(Math.random()*el.length)];
+  }
+  const c=active[pick],opts=free(c),B=cellBiome(c),bits=cells.get(K(c.x,c.y));
+  const st=opts.filter(d=>bits&DIRS[(d+2)%4][2]),tn=opts.filter(d=>!st.includes(d));
+  const rp=a=>a[Math.floor(Math.random()*a.length)];
+  const di=st.length&&(!tn.length||Math.random()<B.straight)?st[0]:rp(tn.length?tn:opts),o=DIRS[di];
+  if(!B.longOK&&straightBack(c.x,c.y,di)+2===LONG)longSpots.push({x:c.x+o[0],y:c.y+o[1]});
+  const nx=c.x+o[0],ny=c.y+o[1];
+  cells.set(K(c.x,c.y),bits|o[2]);
+  cells.set(K(nx,ny),o[3]);
+  active.push({x:nx,y:ny});
+  const rm=roomAtCell(nx,ny);
+  if(rm)buildRoom(rm); // stepping into a room's spot builds the whole room
+  if(Math.random()<B.loop){
+    const cand=[0,1,2,3].filter(e=>{const m=DIRS[e],qx=nx+m[0],qy=ny+m[1];return cells.has(K(qx,qy))&&!(cells.get(K(nx,ny))&m[2])&&straightBack(nx,ny,e)+straightBack(qx,qy,(e+2)%4)+2<LONG});
+    if(cand.length){const m=DIRS[rp(cand)];cells.set(K(nx,ny),cells.get(K(nx,ny))|m[2]);const qk=K(nx+m[0],ny+m[1]);cells.set(qk,cells.get(qk)|m[3])}
+  }
+  failKey=null;
+  return true;
+}
+// tile grid: odd,odd = room; even,odd / odd,even = doorway or wall; even,even = pillar
+function wall(tx,ty){
+  const ox=tx&1,oy=ty&1;
+  if(!ox&&!oy)return !pillarOpen(tx,ty);
+  if(ox&&oy)return !cells.has(K((tx-1)>>1,(ty-1)>>1));
+  if(oy){const b=cells.get(K((tx>>1)-1,(ty-1)>>1));return b===undefined||!(b&2)}
+  const b=cells.get(K((tx-1)>>1,(ty>>1)-1));return b===undefined||!(b&4);
+}
+
+/* ---------- player ---------- */
+const P={x:1.5,y:1.5,a:0};
+const seen=new Set(),seenList=[],marks=new Map();
+function reset(){
+  cells.clear();roomSet.clear();active=[{x:0,y:0}];cells.set(K(0,0),0);longSpots.length=0;failKey=null;
+  seen.clear();seenList.length=0;marks.clear();seen.add(K(0,0));seenList.push({x:0,y:0});
+  P.x=1.5;P.y=1.5;
+  for(let i=0;i<500;i++)grow(0,0);
+  const b=cells.get(K(0,0));P.a=b&2?0:b&4?Math.PI/2:b&8?Math.PI:-Math.PI/2;
+}
+reset();
+function hit(x,y,r){return wall(Math.floor(x-r),Math.floor(y-r))||wall(Math.floor(x+r),Math.floor(y-r))||wall(Math.floor(x-r),Math.floor(y+r))||wall(Math.floor(x+r),Math.floor(y+r))}
+function move(nx,ny){if(!hit(nx,P.y,.22))P.x=nx;if(!hit(P.x,ny,.22))P.y=ny}
+
+const keys={};let showMap=true,bigMap=false;
+const MOVE=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE']);
+addEventListener('keydown',e=>{if(e.key.startsWith('Arrow'))e.preventDefault();keys[e.code]=1;if(MOVE.has(e.code))setAuto(null);if(e.code==='KeyN')showMap=!showMap;if(e.code==='KeyM')bigMap=!bigMap;if(e.code==='Escape')bigMap=false;if(e.code==='KeyF')mute=!mute;
+  if(bigMap){if(e.code==='Equal'||e.code==='NumpadAdd')zoomBy(1.25);if(e.code==='Minus'||e.code==='NumpadSubtract')zoomBy(.8);if(e.code==='Digit0')view.fit=true}});
+addEventListener('keyup',e=>keys[e.code]=0);
+document.querySelectorAll('.pad button').forEach(b=>{
+  const k=b.dataset.k;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=1;if(k!=='Sprint')setAuto(null)});
+  ['pointerup','pointerleave','pointercancel'].forEach(t=>b.addEventListener(t,()=>keys[k]=0));
+});
+
+/* ---------- footsteps ---------- */
+let AC=null,mute=false,stepAcc=0,foot=false,noiseBuf=null;
+function unlock(){
+  if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  if(AC&&AC.state==='suspended')AC.resume();
+}
+addEventListener('keydown',unlock);addEventListener('pointerdown',unlock);
+function step(type,foot,run){
+  if(!AC||mute||AC.state!=='running')return;
+  const t=AC.currentTime,S=[{f:1700,d:.09,v:.55,th:95,q:.7},{f:700,d:.15,v:.5,th:70,q:.5},{f:3000,d:.07,v:.38,th:140,q:1.2},{f:380,d:.2,v:.32,th:62,q:.4,a:.025,o:.42}][type];
+  if(!noiseBuf){noiseBuf=AC.createBuffer(1,AC.sampleRate*.3|0,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  const vol=(run?1.2:1)*(.85+Math.random()*.3)*.5,fr=(foot?1:.9)*(run?1.1:1)*(.95+Math.random()*.1);
+  const src=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();
+  src.buffer=noiseBuf;fl.type=type===2?'bandpass':'lowpass';fl.frequency.value=S.f*fr;fl.Q.value=S.q;
+  const at=S.a||0;g.gain.setValueAtTime(at?.0001:S.v*vol,t);if(at)g.gain.linearRampToValueAtTime(S.v*vol,t+at);g.gain.exponentialRampToValueAtTime(.001,t+S.d);
+  src.connect(fl);fl.connect(g);
+  const o=AC.createOscillator(),og=AC.createGain();
+  o.frequency.setValueAtTime(S.th*fr,t);o.frequency.exponentialRampToValueAtTime(40,t+.1);
+  og.gain.setValueAtTime((S.o||.45)*vol,t);og.gain.exponentialRampToValueAtTime(.001,t+.11);
+  o.connect(og);
+  let out=AC.destination;
+  if(AC.createStereoPanner){const p=AC.createStereoPanner();p.pan.value=foot?.15:-.15;p.connect(AC.destination);out=p}
+  g.connect(out);og.connect(out);
+  src.start(t,Math.random()*.1,S.d+.05);o.start(t);o.stop(t+.12);
+}
+
+/* ---------- auto walker ---------- */
+let auto=null,path=[],stuck=0;
+const ab=document.getElementById('ab'),hb=document.getElementById('hb');
+function setAuto(m){
+  if(auto===m&&!m)return;
+  auto=m;path=[];stuck=0;
+  ab.classList.toggle('on',m==='explore');hb.classList.toggle('on',m==='home');
+  ab.textContent=m==='explore'?'Stop auto walk':'Auto walk';
+  hb.textContent=m==='home'?'Stop walking':'Walk to 0, 0';
+}
+ab.addEventListener('click',()=>{ab.blur();setAuto(auto==='explore'?null:'explore')});
+hb.addEventListener('click',()=>{hb.blur();setAuto(auto==='home'?null:'home')});
+// breadth-first search over the cells that exist; returns the list of cells to walk through
+function bfs(sx,sy,goal,rnd){
+  const root={x:sx,y:sy,p:null},vis=new Map([[K(sx,sy),root]]),q=[root];
+  for(let h=0;h<q.length&&h<30000;h++){
+    const n=q[h];
+    if(h&&goal(n.x,n.y)){const out=[];for(let m=n;m.p;m=m.p)out.push({x:m.x,y:m.y});return out.reverse()}
+    const b=cells.get(K(n.x,n.y))||0,ds=rnd?DIRS.slice().sort(()=>Math.random()-.5):DIRS;
+    for(const o of ds)if(b&o[2]){const x=n.x+o[0],y=n.y+o[1],k=K(x,y);if(!vis.has(k)){const m={x,y,p:n};vis.set(k,m);q.push(m)}}
+  }
+  return [];
+}
+// returns {f,t} (forward and turn inputs) like the keyboard would, or null when finished
+function autoStep(){
+  const cx=Math.floor(P.x/2),cy=Math.floor(P.y/2);
+  if(!path.length){
+    if(auto==='home'){
+      if(cx===0&&cy===0){
+        if(Math.hypot(P.x-1.5,P.y-1.5)<.15){setAuto(null);return null}
+        path=[{x:0,y:0}];
+      }else{
+        path=bfs(cx,cy,(x,y)=>x===0&&y===0,false);
+        if(!path.length){setAuto(null);return null}
+      }
+    }else{
+      path=bfs(cx,cy,(x,y)=>!seen.has(K(x,y)),true);
+      if(!path.length)return {f:0,t:0};
+    }
+  }
+  const g=path[0],tx=2*g.x+1.5,ty=2*g.y+1.5;
+  if(Math.hypot(tx-P.x,ty-P.y)<.15){path.shift();return {f:0,t:0}}
+  let da=Math.atan2(ty-P.y,tx-P.x)-P.a;da=Math.atan2(Math.sin(da),Math.cos(da));
+  return {f:Math.abs(da)<.3?1:0,t:Math.max(-1,Math.min(1,da*4))};
+}
+
+function update(dt){
+  if(bigMap){mapKeys(dt);return}
+  let f=(keys.ArrowUp||keys.KeyW?1:0)-(keys.ArrowDown||keys.KeyS?1:0);
+  let t=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
+  const s=(keys.KeyE?1:0)-(keys.KeyQ?1:0);
+  if(auto){const a=autoStep();if(a){f=a.f;t=a.t}}
+  P.a+=t*2.2*dt;
+  const run=keys.ShiftLeft||keys.ShiftRight||keys.Sprint;
+  const c=Math.cos(P.a),n=Math.sin(P.a),v=(run?5.5:auto?4:3)*dt;
+  const ox=P.x,oy=P.y;
+  move(P.x+(c*f-n*s)*v,P.y+(n*f+c*s)*v);
+  if(auto&&f>0){stuck=Math.hypot(P.x-ox,P.y-oy)<v*.3?stuck+dt:0;if(stuck>1){stuck=0;path=[]}}else stuck=0;
+  stepAcc+=Math.hypot(P.x-ox,P.y-oy);
+  const stride=run?1.1:.8;
+  if(stepAcc>=stride){stepAcc-=stride;foot=!foot;step((padTile(Math.floor(P.x),Math.floor(P.y))?PADDED:biomeAt(Math.floor(P.x/ZONE),Math.floor(P.y/ZONE))).step,foot,run)}
+  const pcx=Math.floor(P.x/2),pcy=Math.floor(P.y/2);
+  for(let i=0;i<8&&grow(pcx,pcy););
+  const kk=K(pcx,pcy);
+  if(cells.has(kk)&&!seen.has(kk)){seen.add(kk);seenList.push({x:pcx,y:pcy})}
+}
+
+/* ---------- renderer ---------- */
+const sh=(c,f)=>(255<<24)|((((c>>16)&255)*f>>8)<<16)|((((c>>8)&255)*f>>8)<<8)|((c&255)*f>>8);
+function render(){
+  const dx=Math.cos(P.a),dy=Math.sin(P.a),L=.8,plx=-dy*L,ply=dx*L,half=H/2;
+  const x0=dx-plx,y0=dy-ply,x1=dx+plx,y1=dy+ply;
+  const ZI=1/ZONE;
+  for(let y=half+1;y<H;y++){
+    const rd=half/(y-half),sx=rd*(x1-x0)/W,sy=rd*(y1-y0)/W;
+    let fx=P.x+rd*x0,fy=P.y+rd*y0,lx=1e9,ly=0,B=null,f=0,RM=null;
+    const fP=Math.max(26,((1-rd/PADDED.fog)*256)|0);
+    const a=y*W,b=(H-1-y)*W;
+    for(let x=0;x<W;x++){
+      const zx=Math.floor(fx*ZI),zy=Math.floor(fy*ZI);
+      if(zx!==lx||zy!==ly){lx=zx;ly=zy;B=biomeAt(zx,zy);f=Math.max(26,((1-rd/B.fog)*256)|0);RM=roomZone(zx,zy)}
+      const i=((((fy+1e5)*48|0)%FT)*FT)+(((fx+1e5)*48|0)%FT);
+      if(RM&&fx>=RM.wx0&&fx<RM.wx1&&fy>=RM.wy0&&fy<RM.wy1){buf[a+x]=sh(PADDED.floor[i],fP);buf[b+x]=sh(PADDED.ceil[i],fP)}
+      else{buf[a+x]=sh(B.floor[i],f);buf[b+x]=sh(B.ceil[i],f)}
+      fx+=sx;fy+=sy;
+    }
+  }
+  for(let x=0;x<W;x++){
+    const cx=2*x/W-1;let rx=dx+plx*cx,ry=dy+ply*cx;
+    if(!rx)rx=1e-9;if(!ry)ry=1e-9;
+    let mx=Math.floor(P.x),my=Math.floor(P.y);
+    const ddx=Math.abs(1/rx),ddy=Math.abs(1/ry);
+    const stx=rx<0?-1:1,sty=ry<0?-1:1;
+    let sdx=(rx<0?P.x-mx:mx+1-P.x)*ddx,sdy=(ry<0?P.y-my:my+1-P.y)*ddy,side=0,g=0;
+    while(g++<64){
+      if(sdx<sdy){sdx+=ddx;mx+=stx;side=0}else{sdy+=ddy;my+=sty;side=1}
+      if(wall(mx,my))break;
+    }
+    const pd=Math.max(.05,side?sdy-ddy:sdx-ddx),lh=H/pd;
+    let wx=side?P.x+pd*rx:P.y+pd*ry;wx-=Math.floor(wx);
+    let tx=(wx*T)|0;if((!side&&rx>0)||(side&&ry<0))tx=T-1-tx;
+    const px=side?mx:mx-stx,py=side?my-sty:my,B=padTile(px,py)?PADDED:biomeAt(Math.floor(px/ZONE),Math.floor(py/ZONE));
+    const tex=B.wall,f=(Math.max(.1,1-pd/B.fog)*(side?.75:1)*256)|0;
+    const ys=Math.max(0,(half-lh/2)|0),ye=Math.min(H-1,(half+lh/2)|0),st=T/lh;
+    let tp=(ys-half+lh/2)*st;
+    for(let y=ys;y<=ye;y++){buf[y*W+x]=sh(tex[((tp&63)<<6)+tx],f);tp+=st}
+  }
+  ctx.putImageData(img,0,0);
+}
+
+// 0 = not shown, 1 = explored, 2 = unexplored exit (drawn faded); matches the full map
+function tileSeen(tx,ty){
+  const ox=tx&1,oy=ty&1;
+  if(wall(tx,ty))return 0;
+  if(!ox&&!oy){ // open pillar inside a big room: seen like a doorway, judged by the four cells around it
+    const cx=(tx>>1)-1,cy=(ty>>1)-1;let n=0;
+    for(let i=0;i<4;i++)if(seen.has(K(cx+(i&1),cy+(i>>1))))n++;
+    return n===4?1:n?2:0;
+  }
+  if(ox&&oy){
+    const cx=(tx-1)>>1,cy=(ty-1)>>1;
+    if(seen.has(K(cx,cy)))return 1;
+    for(const o of DIRS)if((cells.get(K(cx,cy))&o[2])&&seen.has(K(cx+o[0],cy+o[1])))return 2;
+    return 0;
+  }
+  let a,b;
+  if(oy){a=K((tx>>1)-1,(ty-1)>>1);b=K(tx>>1,(ty-1)>>1)}else{a=K((tx-1)>>1,(ty>>1)-1);b=K((tx-1)>>1,ty>>1)}
+  const s=(seen.has(a)?1:0)+(seen.has(b)?1:0);
+  return s===2?1:s===1?2:0;
+}
+function drawMap(){
+  mini.style.display=showMap&&!bigMap?'block':'none';drawBig();if(!showMap||bigMap)return;
+  {const cx=Math.floor(P.x/2)||0,cy=-Math.floor(P.y/2)||0;if(coX.textContent!==''+cx)coX.textContent=cx;if(coY.textContent!==''+cy)coY.textContent=cy}
+  const px=Math.floor(P.x),py=Math.floor(P.y);
+  mx2.fillStyle='#1b150d';mx2.fillRect(0,0,21,21);
+  for(let j=0;j<21;j++)for(let i=0;i<21;i++){
+    const tx=px-10+i,ty=py-10+j,s=tileSeen(tx,ty);
+    if(s){const mk=marks.has(K(tx,ty));mx2.globalAlpha=s>1&&!mk?.45:1;mx2.fillStyle=mk?'#ff2d2d':tileCol(tx,ty);mx2.fillRect(i,j,1,1)}
+  }
+  mx2.globalAlpha=1;
+  mx2.fillStyle='#14110c';mx2.fillRect(9,9,3,3);mx2.fillStyle='#ffffff';mx2.fillRect(10,10,1,1);
+}
+
+const bm=document.getElementById('bm'),bx=bm.getContext('2d');
+const mt=document.getElementById('mt'),view={fit:true,vx:0,vy:0,t:10},ptr=new Map();
+let pinch=0,moved=0;
+function zoomAt(px,py,f){
+  const w=bm.clientWidth,h=bm.clientHeight,t=view.t,nt=Math.max(3,Math.min(90,t*f));
+  const wx=(px-w/2)/t+view.vx,wy=(py-h/2)/t+view.vy;
+  view.t=nt;view.vx=wx-(px-w/2)/nt;view.vy=wy-(py-h/2)/nt;view.fit=false;
+}
+const zoomBy=f=>zoomAt(bm.clientWidth/2,bm.clientHeight/2,f);
+function markAt(cx,cy){
+  const r=bm.getBoundingClientRect(),w=bm.clientWidth,h=bm.clientHeight;
+  const tx=Math.floor((cx-r.left-w/2)/view.t+view.vx),ty=Math.floor((cy-r.top-h/2)/view.t+view.vy);
+  if(!tileSeen(tx,ty))return;
+  const k=K(tx,ty);
+  if(marks.has(k))marks.delete(k);else marks.set(k,[tx,ty]);
+}
+function mapKeys(dt){
+  const dx=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0),dy=(keys.ArrowDown||keys.KeyS?1:0)-(keys.ArrowUp||keys.KeyW?1:0);
+  if(dx||dy){view.fit=false;view.vx+=dx*500*dt/view.t;view.vy+=dy*500*dt/view.t}
+}
+bm.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const r=bm.getBoundingClientRect(),d=e.deltaMode===1?e.deltaY*30:e.deltaY;
+  zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(-d*.0015));
+},{passive:false});
+bm.addEventListener('pointerdown',e=>{
+  bm.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptr.size===1)moved=0;
+  if(ptr.size===2){const [a,b]=[...ptr.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y);moved=99}
+});
+bm.addEventListener('pointermove',e=>{
+  const p=ptr.get(e.pointerId);if(!p)return;
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;
+  if(ptr.size===1){
+    moved+=Math.abs(dx)+Math.abs(dy);
+    if(moved>6){view.vx-=dx/view.t;view.vy-=dy/view.t;view.fit=false}
+    p.x=e.clientX;p.y=e.clientY;
+  }else if(ptr.size===2){
+    const o=[...ptr.entries()].find(q=>q[0]!==e.pointerId)[1];
+    p.x=e.clientX;p.y=e.clientY;
+    const d=Math.hypot(p.x-o.x,p.y-o.y),r=bm.getBoundingClientRect();
+    if(pinch)zoomAt((p.x+o.x)/2-r.left,(p.y+o.y)/2-r.top,d/pinch);
+    pinch=d;moved=99;
+  }
+});
+const endPtr=e=>{
+  if(!ptr.has(e.pointerId))return;
+  const tap=ptr.size===1&&moved<=6&&e.type==='pointerup';
+  ptr.delete(e.pointerId);if(ptr.size<2)pinch=0;
+  if(tap)markAt(e.clientX,e.clientY);
+};
+bm.addEventListener('pointerup',endPtr);bm.addEventListener('pointercancel',endPtr);
+mt.addEventListener('click',e=>{
+  const a=e.target.dataset.a;if(!a)return;e.target.blur();
+  if(a==='in')zoomBy(1.4);else if(a==='out')zoomBy(1/1.4);
+  else if(a==='fit')view.fit=true;
+  else if(a==='me'){view.fit=false;view.vx=P.x;view.vy=P.y}
+  else bigMap=false;
+});
+document.getElementById('mb').addEventListener('click',()=>{bigMap=!bigMap});
+const rb=document.getElementById('rb');let rt=0;
+rb.addEventListener('click',()=>{
+  rb.blur();
+  if(!rt){rb.textContent='Click again to reset';rt=setTimeout(()=>{rt=0;rb.textContent='Reset maze'},3000);return}
+  clearTimeout(rt);rt=0;rb.textContent='Reset maze';reset();setAuto(null);bigMap=false;view.fit=true;
+});
+function drawBig(){
+  bm.style.display=bigMap?'block':'none';mt.style.display=bigMap?'flex':'none';if(!bigMap)return;
+  const w=bm.clientWidth,h=bm.clientHeight;
+  if(bm.width!==w||bm.height!==h){bm.width=w;bm.height=h}
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const c of seenList){x0=Math.min(x0,c.x);x1=Math.max(x1,c.x);y0=Math.min(y0,c.y);y1=Math.max(y1,c.y)}
+  if(view.fit){
+    const tw=2*(x1-x0)+5,th=2*(y1-y0)+5;
+    view.t=Math.max(3,Math.min(28,(w-60)/tw,(h-60)/th));
+    view.vx=2*x0-1+tw/2;view.vy=2*y0-1+th/2;
+  }
+  const t=view.t,vx=view.vx,vy=view.vy;
+  bx.fillStyle='#1b150d';bx.fillRect(0,0,w,h);
+  const gx=tx=>Math.floor((tx-vx)*t+w/2),gy=ty=>Math.floor((ty-vy)*t+h/2);
+  const rect=(tx,ty,dim,col)=>{
+    const X=gx(tx),Y=gy(ty),X2=gx(tx+1),Y2=gy(ty+1);
+    if(X2<0||Y2<0||X>w||Y>h)return;
+    bx.globalAlpha=dim?.45:1;bx.fillStyle=col||tileCol(tx,ty);
+    bx.fillRect(X,Y,X2-X,Y2-Y);
+  };
+  for(const c of seenList){
+    const rx=2*c.x+1,ry=2*c.y+1,b=cells.get(K(c.x,c.y));
+    rect(rx,ry,0);
+    if(roomSet.has(K(c.x,c.y)))for(let i=0;i<4;i++){const qx=rx+(i&1?1:-1),qy=ry+(i&2?1:-1),s=tileSeen(qx,qy);if(s)rect(qx,qy,s>1)}
+    for(const o of DIRS)if(b&o[2]){
+      const sn=seen.has(K(c.x+o[0],c.y+o[1]));
+      rect(rx+o[0],ry+o[1],!sn);
+      if(!sn)rect(rx+2*o[0],ry+2*o[1],1);
+    }
+  }
+  for(const m of marks.values())rect(m[0],m[1],0,'#ff2d2d');
+  bx.globalAlpha=1;
+  const sx=(P.x-vx)*t+w/2,sy=(P.y-vy)*t+h/2,r=Math.max(3,t*.3);
+  bx.fillStyle='#14110c';bx.beginPath();bx.arc(sx,sy,r+2,0,7);bx.fill();
+  bx.fillStyle=bx.strokeStyle='#ffffff';bx.lineWidth=2;
+  bx.beginPath();bx.arc(sx,sy,r,0,7);bx.fill();
+  bx.beginPath();bx.moveTo(sx,sy);bx.lineTo(sx+Math.cos(P.a)*r*2.2,sy+Math.sin(P.a)*r*2.2);bx.stroke();
+}
+
+let last=performance.now();
+function loop(t){
+  const dt=Math.min(.05,(t-last)/1000);last=t;
+  update(dt);fuzz(t);render();drawMap();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
