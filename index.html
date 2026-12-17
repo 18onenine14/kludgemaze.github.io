@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Endless Maze (Copy)</title>
+<meta name="claude:search" content="A first-person 3D maze game in the style of the old Windows 3D Maze screensaver. The maze generates itself endlessly as you walk, so there is no exit. Play with the keyboard or on-screen buttons; a small map shows where you have been. The world is built from structures joined by long one-cell-wide halls: marble rooms with columns, padded-cell rooms from 3x3 to 13x13 with raised cubic ceilings, and round crop-circle corn mazes with rotational symmetry, all at least 100 tiles apart. Red halls run east-west from the marble rooms, green halls run north-south from the padded cells, blue halls join them in any direction, and rare static halls of TV static appear far from the start. Crop circles boxed in by halls get a brick inner edge and a hedge maze. A menu has volume and reset, a debug menu has walk-to, fog, run speed and a whole-map toggle, and an auto walker can explore, walk home or head to the nearest biome.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{--bg:#e9e2d0;--fg:#2b241a;--dim:#6e6552;--panel:rgba(30,22,12,.72);--panel-fg:#f3e9d2;--font:"Atkinson Hyperlegible",Verdana,Tahoma,sans-serif;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#14110c;--fg:#efe6d0;--dim:#9a8f78}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#14110c;--fg:#efe6d0;--dim:#9a8f78}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.4 var(--font);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px;overflow:hidden}
+button,input,select{font:inherit}
+.stage{position:relative;width:min(100%,calc((100vh - 70px)*1.6));aspect-ratio:8/5;border:4px solid #3a2b17;background:#000}
+#c{width:100%;height:100%;display:block;image-rendering:pixelated}
+.mini{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;align-items:flex-end}
+#m{display:block;width:109px;height:109px;image-rendering:pixelated;border:2px solid #e8dcc0;background:#1b150d}
+.cb{margin-top:4px;display:flex;gap:4px;width:109px}
+.cb span{flex:1;min-width:0;overflow:hidden;background:var(--panel);color:var(--panel-fg);border:2px solid #e8dcc0;font:700 18px/1 var(--font);padding:6px 2px;text-align:center;white-space:nowrap}
+.bmi{position:absolute;right:8px;top:56px;display:none;flex-direction:column;align-items:flex-end}
+.lt{position:absolute;left:8px;top:8px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;z-index:3}
+.lt button{border:0;background:var(--panel);color:var(--panel-fg);padding:6px 12px;cursor:pointer}
+.lt button.on{background:#e8dcc0;color:#2b241a}
+.lt .row2{display:none;gap:6px}
+.lt .row2.show{display:flex}
+.stage.pnl .lt{display:none}
+.pad{position:absolute;left:0;right:0;bottom:6px;display:none;justify-content:space-between;padding:0 10px}
+.pad div{display:flex;gap:8px}
+.pad button{width:48px;height:48px;border:0;background:var(--panel);color:var(--panel-fg);font-size:20px;touch-action:none}
+@media (pointer:coarse){.pad{display:flex}}
+#bm{position:absolute;inset:0;width:100%;height:100%;display:none;background:#1b150d;touch-action:none;cursor:crosshair}
+.mt{position:absolute;right:8px;top:8px;display:none;gap:6px}
+.mt button{border:0;background:var(--panel);color:var(--panel-fg);padding:8px 14px;font-size:16px;min-width:44px;cursor:pointer}
+.lt .mapbtn{display:none}
+@media (pointer:coarse){.lt .mapbtn{display:block}}
+.panel{position:absolute;left:8px;top:8px;width:min(270px,calc(100% - 16px));max-height:calc(100% - 16px);overflow:auto;display:none;flex-direction:column;gap:8px;background:rgba(30,22,12,.9);color:var(--panel-fg);padding:10px;border:2px solid #e8dcc0;z-index:5}
+.panel.open{display:flex}
+.panel h3{margin:0;font-size:17px;display:flex;justify-content:space-between;align-items:center}
+.panel button{border:0;background:rgba(243,233,210,.16);color:inherit;padding:7px 12px;cursor:pointer;text-align:left}
+.panel button:hover{background:rgba(243,233,210,.3)}
+.panel button.x{padding:2px 10px;font-size:20px;line-height:1.1}
+.panel label{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.panel label b{font-weight:700}
+.panel input[type=range]{width:100%;accent-color:#e8dcc0}
+.panel input[type=color]{width:100%;height:30px;border:0;padding:0;background:none}
+.panel .sub{display:none;flex-direction:column;gap:6px;padding-left:8px;border-left:2px solid #e8dcc0}
+.panel .sub.open{display:flex}
+.eye{position:absolute;left:8px;bottom:8px;width:30px;height:30px;padding:0;border:0;background:var(--panel);color:var(--panel-fg);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:7;transition:opacity .2s}
+@media (pointer:coarse){.eye{bottom:64px}}
+.ui{transition:opacity .2s}
+.stage.uih .ui{opacity:0;pointer-events:none}
+.stage.uih .eye{opacity:0}
+.panel label.chk{flex-direction:row;align-items:center;gap:8px;cursor:pointer}
+.panel label.chk input{width:18px;height:18px;accent-color:#e8dcc0;margin:0}
+.panel .msg{font-size:13px;color:#e8c9a0;min-height:1.2em}
+p{margin:0;color:var(--dim);text-align:center;font-size:14px}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+<canvas id="c"></canvas>
+<div class="mini ui" id="mini"><canvas id="m" width="21" height="21"></canvas><div class="cb"><span id="cox" title="X">0</span><span id="coy" title="Y">0</span></div></div>
+<canvas id="bm"></canvas>
+<div class="bmi ui" id="bmi"><div class="cb"><span id="bcx">0</span><span id="bcy">0</span></div><div class="cb"><span id="rc">1</span></div></div>
+<div class="lt ui" id="lt">
+<button id="menub">Menu</button>
+<button id="ab">Auto walk</button>
+<div class="row2" id="ab2"><button id="abe">Explore</button><button id="abo">Origin</button></div>
+<button class="mapbtn" id="mb">Map</button>
+</div>
+<div class="panel ui" id="pm">
+<h3>Menu <button class="x" id="pmx" aria-label="Close menu">&times;</button></h3>
+<button id="rb">Reset maze</button>
+<label>Volume <input type="range" id="vol" min="0" max="100" value="70"></label>
+<button id="dbb">Debug &#9656;</button>
+</div>
+<div class="panel ui" id="pd">
+<h3>Debug <button class="x" id="pdx" aria-label="Close debug menu">&times;</button></h3>
+<button id="dback">&#9666; Back</button>
+<button id="dw">Walk to &#9656;</button>
+<div class="sub" id="dws"></div>
+<button id="df">Fog &#9656;</button>
+<div class="sub" id="dfs">
+<label>Distance <b id="fdv">1.00&times;</b><input type="range" id="fd" min="0.2" max="4" step="0.05" value="1"></label>
+<label>Density <b id="fnv">1.00</b><input type="range" id="fn" min="0" max="2.5" step="0.05" value="1"></label>
+<label>Colour<input type="color" id="fc" value="#000000"></label>
+<button id="fr">Reset fog</button>
+</div>
+<label>Run speed <b id="rsv">5.5</b><input type="range" id="rs" min="2" max="16" step="0.5" value="5.5"></label>
+<label class="chk"><input type="checkbox" id="revall"> Show the whole map when it is opened</label>
+<div class="msg" id="dmsg"></div>
+</div>
+<div class="mt ui" id="mt"><button data-a="in">+</button><button data-a="out">&minus;</button><button data-a="fit">Fit</button><button data-a="me">Me</button><button data-a="close">Close</button></div>
+<div class="pad ui"><div><button data-k="ArrowLeft">&#9664;</button><button data-k="ArrowRight">&#9654;</button></div><div><button data-k="Sprint">&#187;</button><button data-k="ArrowUp">&#9650;</button><button data-k="ArrowDown">&#9660;</button></div></div>
+<button class="eye" id="eye" aria-label="Hide or show the interface" title="Hide / show the interface"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+</div>
+<p>Arrow keys or WASD to walk, hold Shift to sprint, Q and E to sidestep, N for the minimap, M for the full map (drag to pan, scroll to zoom, click a tile to mark it). Auto walk can explore, head back to the origin, or, from the debug menu, walk to the nearest biome; any movement key takes control back. The maze never ends.</p>
+<script>
+const W=320,H=200,T=64,HF=H/2,cv=document.getElementById('c'),ctx=cv.getContext('2d');
+cv.width=W;cv.height=H;
+const img=ctx.createImageData(W,H),buf=new Uint32Array(img.data.buffer);
+const mc=document.getElementById('m'),mx2=mc.getContext('2d');
+const mini=document.getElementById('mini'),coX=document.getElementById('cox'),coY=document.getElementById('coy');
+const K=(x,y)=>x*100003+y;
+
+/* ---------- textures ---------- */
+const cl=v=>v<0?0:v>255?255:v|0;
+const rgb=(r,g,b)=>(255<<24)|(cl(b)<<16)|(cl(g)<<8)|cl(r);
+function noise(x,y,s){let h=(x*374761393+y*668265263+s*1274126177)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295}
+function mk(fn){const t=new Uint32Array(T*T);for(let y=0;y<T;y++)for(let x=0;x<T;x++)t[y*T+x]=fn(x,y);return t}
+function blocks(bw,bh,base,mortar,seed){return mk((x,y)=>{
+  const row=Math.floor(y/bh),off=(row&1)*(bw>>1),bx=(x+off)%bw,by=y%bh,col=Math.floor((x+off)/bw);
+  if(by<2||bx<2)return rgb(mortar[0],mortar[1],mortar[2]);
+  const k=.72+.5*noise(col,row,seed)+(noise(x,y,seed+5)-.5)*.18;
+  return rgb(base[0]*k,base[1]*k,base[2]*k)})}
+const FT=96; // floor and ceiling textures cover 2 world units
+function mkF(fn){const t=new Uint32Array(FT*FT);for(let y=0;y<FT;y++)for(let x=0;x<FT;x++)t[y*FT+x]=fn(x,y);return t}
+function avgTex(t){let r=0,g=0,b=0;for(let i=0;i<t.length;i++){const c=t[i];r+=c&255;g+=(c>>8)&255;b+=(c>>16)&255}const n=t.length;return rgb(r/n,g/n,b/n)}
+// floor tiles are 1/3 of a unit (16px of 96) so they always line up with the wall grid
+function floorT(a,b,g,rand,seed){return mkF((x,y)=>{
+  const tx=x>>4,ty=y>>4,k=1+(noise(x,y,seed)-.5)*.12;
+  if((x&15)===0||(y&15)===0)return rgb(g[0]*k,g[1]*k,g[2]*k);
+  const c=rand?noise(tx,ty,seed+1)<.5:((tx+ty)&1),tk=k*(rand?.85+.3*noise(tx,ty,seed+2):1),q=c?a:b;
+  return rgb(q[0]*tk,q[1]*tk,q[2]*tk)})}
+// periodic value noise (period = size px), c = feature size in px
+function vnoiseS(x,y,c,seed,size){
+  const n=Math.max(1,Math.round(size/c)),cc=size/n,gx=x/cc,gy=y/cc,x0=Math.floor(gx),y0=Math.floor(gy),fx=gx-x0,fy=gy-y0;
+  const sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy),h=(i,j)=>noise(((i%n)+n)%n,((j%n)+n)%n,seed);
+  return (h(x0,y0)*(1-sx)+h(x0+1,y0)*sx)*(1-sy)+(h(x0,y0+1)*(1-sx)+h(x0+1,y0+1)*sx)*sy;
+}
+
+// astro-turf floor: ONE-unit tiles (48px) of synthetic grass with streaky blades and thin seams
+const turf=mkF((x,y)=>{
+  const tx=(x/48)|0,ty=(y/48)|0,edge=x%48===0||y%48===0;
+  const k=(.9+.2*noise(tx,ty,51))*(.72+.5*noise(x,y>>1,52)*(.6+.4*noise(x>>1,y,53)));
+  return edge?rgb(34*k,78*k,30*k):rgb(70*k,152*k,54*k);
+});
+// painted sky ceiling: soft clouds on blue, wrapping every 2 units, with faint tile joints every unit
+const skyCeil=mkF((x,y)=>{
+  if(x%48===0||y%48===0)return rgb(62,96,146);
+  const cv2=vnoiseS(x,y,32,41,FT)*.65+vnoiseS(x,y,16,42,FT)*.35,cloud=Math.max(0,Math.min(1,(cv2-.48)*3.2)),tint=vnoiseS(x,y,48,43,FT);
+  const r=70+50*tint,g=140+45*tint,b=225+15*tint;
+  return rgb(r+(250-r)*cloud,g+(250-g)*cloud,b+(252-b)*cloud);
+});
+
+// quilted padded-cell panels: ps = panel size in px; each panel is puffy with a stitched seam and a tufted button
+function quilt(ps,base,seam,seed){return (x,y)=>{
+  const u=x%ps,v=y%ps,h=(ps-1)/2,dx=(u-h)/(h+.5),dy=(v-h)/(h+.5),d=Math.max(Math.abs(dx),Math.abs(dy));
+  const n=1+(noise(x,y,seed)-.5)*.05;
+  if(u===0||v===0)return rgb(seam[0]*n,seam[1]*n,seam[2]*n);
+  const r=Math.hypot(u-h,v-h);
+  if(r<ps*.07)return rgb(base[0]*.86*n,base[1]*.86*n,base[2]*.86*n);
+  let k=1.08-.42*d*d-(dx+dy)*.05;
+  if(r<ps*.15)k*=.93;
+  return rgb(base[0]*k*n,base[1]*k*n,base[2]*k*n);
+}}
+const padWall=mk(quilt(32,[226,222,208],[118,114,104],31));   // panels 1/2 unit
+const padFlat=mkF(quilt(24,[226,222,208],[118,114,104],31));  // floor and ceiling: half-unit panels like the walls
+
+// painted plaster wall in a flat pastel colour, with a faint roller texture and a white baseboard
+function paintedWall(c,seed){return mk((x,y)=>{
+  const n=1+(noise(x,y,seed)-.5)*.04+(noise(x>>3,y>>2,seed+1)-.5)*.05;
+  if(y>=59)return rgb(238*n,236*n,230*n);
+  if(y===58)return rgb(c[0]*.78,c[1]*.78,c[2]*.78);
+  return rgb(c[0]*n,c[1]*n,c[2]*n);
+})}
+// drop ceiling on the wall grid: every world unit (48px) holds 3x3 acoustic tiles (16px each) in a metal grid; rooms (the odd units) get a ribbed light panel in their centre tile
+function dropCeil(seed){return mkF((x,y)=>{
+  const u=x&15,v=y&15;
+  if(u===0||v===0)return rgb(120,122,126);
+  if(x>=64&&x<80&&y>=64&&y<80){
+    if(u<3||v<3||u>13||v>13)return rgb(196,198,200);
+    const k=1-((u>>1)&1)*.05;
+    return rgb(255*k,252*k,238*k);
+  }
+  const k=1+(noise(x,y,seed)-.5)*.1+(noise(x>>1,y>>1,seed+1)-.5)*.06;
+  return rgb(232*k,230*k,222*k);
+})}
+// hedge: dense clipped leaves; the gaps between clumps are just a deeper green, never black
+const hedgeWall=mk((x,y)=>{
+  const a=noise(x>>1,y>>1,61),b=noise(x,y,62),c=noise((x+3)>>2,(y+1)>>2,63);
+  let k=.62+.34*a+.26*c+.12*b;
+  if(a<.2)k*=.88+a*.6;
+  if(b>.93)return rgb(120*k*.72,168*k*.72,70*k*.72);
+  return rgb(46*k,108*k,44*k);
+});
+// gravel path: pale speckled stones with a few dark pebbles
+const gravel=mkF((x,y)=>{
+  const a=noise(x,y,64),b=noise(x>>1,y>>1,65),s=.75+.35*noise(x>>3,y>>3,66);
+  if(a>.93)return rgb(110*s,100*s,84*s);
+  const k=s*(.7+.9*a*b);
+  return rgb(196*k,178*k,142*k);
+});
+// tufts of grass that creep onto the gravel where it meets a hedge
+const grassFloor=mkF((x,y)=>{const k=(.85+.3*noise(x,y>>1,94))*(.8+.4*noise(x>>1,y>>2,95));return rgb(66*k,146*k,52*k)});
+// corn maze: tall stalks with long leaves, a few dry golden ones, tassels along the top
+const cornWall=mk((x,y)=>{
+  const s=noise(x>>2,0,71),leaf=noise(x>>1,(y+x)>>2,72),b=noise(x,y,73);
+  const k=.74+.32*s+.22*leaf+.1*b,g=(x&3)===0?.84:1;
+  if(y<7&&noise(x,y,74)>.45-y*.04)return rgb(214*k*.9,178*k*.9,84*k*.9);
+  return s>.7?rgb(176*k*g,160*k*g,66*k*g):rgb(98*k*g,146*k*g,54*k*g);
+});
+const cornFloor=mkF((x,y)=>{const row=(y%24)<3?.78:1,a=noise(x,y,75),b=noise(x>>2,y>>2,76);const k=row*(.78+.25*a+.2*b);return rgb(128*k,92*k,56*k)});
+
+// marble: white stone with grey-blue veins (periodic so it tiles)
+const mv=(x,y,size,seed)=>{
+  const wv=vnoiseS(x,y,size/4,seed,size)*2-1,ph=(x+2*y)/size*Math.PI*4;
+  const u=Math.abs(Math.sin(ph+wv*3.2+vnoiseS(x,y,size/2,seed+1,size)*3)),vein=Math.max(0,1-u*9)*.8,b=.95+.05*vnoiseS(x,y,size/8,seed+2,size);
+  return [236*b*(1-vein)+148*vein,234*b*(1-vein)+150*vein,228*b*(1-vein)+160*vein];
+};
+const marbleWall=mk((x,y)=>{if(x%32===0||y%32===0)return rgb(176,174,170);const m=mv(x,y,64,81);return rgb(m[0],m[1],m[2])});
+const marbleCeil=mkF((x,y)=>{if(x%48===0||y%48===0)return rgb(168,166,162);const m=mv(x,y,96,84);return rgb(m[0]*.98,m[1]*.98,m[2]*.98)});
+// column: shaded across its width so a square pier reads as round, fluted, with a capital and a base
+const marblePil=mk((x,y)=>{
+  const u=(x-31.5)/32,k=.5+.5*Math.cos(u*1.35),m=mv(x,y,64,87);
+  if(y<5||y>=59){const e=(y===5||y===58)?.75:1;return rgb(214*k*e,212*k*e,204*k*e)}
+  const fl=(x&7)===0?.88:1;
+  return rgb(m[0]*k*fl,m[1]*k*fl,m[2]*k*fl);
+});
+// door frame: wooden posts and lintel, everything else transparent (0)
+const frameTex=(()=>{const t=new Uint32Array(T*T);
+  for(let y=0;y<T;y++)for(let x=0;x<T;x++){
+    const post=x<6||x>=58,lint=y<11;
+    if(!(post||lint))continue;
+    const k=.8+.35*noise(x>>1,y>>2,77)+((((x===5||x===58)&&y>=11)||(y===10&&x>=6&&x<58))?-.35:0);
+    t[y*T+x]=rgb(112*k,74*k,42*k);
+  }return t})();
+
+/* ---------- biomes ---------- */
+const hallFloor=floorT([238,238,234],[30,30,34],[150,150,152],0,15);
+const hallCeil=dropCeil(16);
+// generation style: run = longest straight hallway, straight = chance to keep going straight, loop = chance to open a loop
+const HALLSTYLE={run:12,straight:.85,loop:.03,longOK:1};
+const mkHall=(key,wall,col)=>Object.assign({key,wall,floor:hallFloor,ceil:hallCeil,fog:15,step:1,col,indoor:true},HALLSTYLE);
+const BRICK={key:'brick',wall:blocks(32,16,[168,72,48],[150,140,124],1),floor:turf,ceil:skyCeil,fog:12,step:1,col:'#c0603f',indoor:false,run:6,straight:.5,loop:.04};
+const RED=mkHall('red',paintedWall([238,160,156],71),'#ee9f9a');
+const BLUE=mkHall('blue',paintedWall([158,196,238],72),'#9ec4ee');
+const GREEN=mkHall('green',paintedWall([166,222,170],73),'#a6deaa');
+const HEDGE={key:'hedge',wall:hedgeWall,floor:gravel,ceil:skyCeil,fog:13,step:2,col:'#4f9a45',indoor:false,run:5,straight:.55,loop:.03,grassEdge:true};
+const CORN={key:'corn',wall:cornWall,floor:cornFloor,ceil:skyCeil,fog:12,step:3,col:'#d6b84a',indoor:false,run:4,straight:.35,loop:.08};
+// padded cells and marble halls are rooms placed inside other biomes (see the world module), not areas of their own
+const PADDED={key:'padded',wall:padWall,floor:padFlat,ceil:padFlat,fog:34,step:3,col:'#e4dfd0',indoor:true};
+const MARBLE={key:'marble',wall:marbleWall,pil:marblePil,floor:hallFloor,ceil:marbleCeil,fog:44,step:0,col:'#f4f1ea',indoor:true};
+// rare biome: one long corridor of TV static. Its three textures are refilled with fresh noise about 16 times a second.
+const STATIC={key:'static',fog:26,step:2,run:9999,straight:1,loop:0,longOK:1,col:'#b4b4b4',indoor:true,wall:new Uint32Array(T*T),floor:new Uint32Array(FT*FT),ceil:new Uint32Array(FT*FT)};
+let fuzzAt=-1e9;
+function fuzz(t){
+  if(t-fuzzAt<60)return;fuzzAt=t;
+  const w=STATIC.wall,f=STATIC.floor,c=STATIC.ceil;
+  for(let i=0;i<w.length;i++){const v=Math.random()*255;w[i]=rgb(v,v,v)}
+  for(let i=0;i<f.length;i++){const v=Math.random()*140,u=95+Math.random()*160;f[i]=rgb(v,v,v);c[i]=rgb(u,u,u)}
+}
+fuzz(0);
+[BRICK,RED,BLUE,GREEN,HEDGE,CORN,PADDED,MARBLE].forEach(b=>{b.fa=avgTex(b.floor);b.ca=avgTex(b.ceil);b.wa=avgTex(b.wall);if(b.pil)b.pa=avgTex(b.pil)});
+STATIC.fa=rgb(70,70,70);STATIC.ca=rgb(175,175,175);STATIC.wa=rgb(127,127,127);
+const BYKEY={brick:BRICK,red:RED,blue:BLUE,green:GREEN,hedge:HEDGE,corn:CORN,padded:PADDED,marble:MARBLE,static:STATIC};
+/* ---------- the world: structures first, then halls between them ---------- */
+// 1. NODES are placed first: marble rooms, padded cells and crop circles, at least 100 floor tiles (50 cells) apart, edge to edge.
+// 2. HALLS then link them. Red halls leave marble rooms and only run east-west, green halls leave padded cells and only run north-south,
+//    blue halls join red ends to green ends and may run any way. Static halls only appear beyond 250 tiles from spawn, more often the further out,
+//    and can touch anything. Halls are 1 cell wide and have side doors out into the maze.
+// 3. A crop circle that the halls box in gets a brick inner edge with a hedge maze filling the rest of the pocket. Everything else is brick/hedge ground.
+function rngFor(a,b,salt){
+  let s=(Math.imul(a|0,374761393)^Math.imul(b|0,668265263)^Math.imul(salt|0,1274126177))|0;
+  return ()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^(s>>>15),1|s);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296};
+}
+function mkRoom(kind,x,y,n){
+  return {kind,x,y,n,biome:kind==='marble'?MARBLE:PADDED,
+    h:kind==='marble'?n:2*n-1,                 // padded rooms are cubes: as tall as they are wide (2n-1 tiles); marble halls are n tall
+    wx0:2*x+1,wx1:2*(x+n),wy0:2*y+1,wy1:2*(y+n)}; // open tiles [wx0,wx1) x [wy0,wy1)
+}
+// outside ground: smooth blobs of brick courtyard and hedge field (brick right around the start)
+function vn(x,y,c,seed){
+  const gx=x/c,gy=y/c,x0=Math.floor(gx),y0=Math.floor(gy),fx=gx-x0,fy=gy-y0,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy),h=(i,j)=>noise(i,j,seed);
+  return (h(x0,y0)*(1-sx)+h(x0+1,y0)*sx)*(1-sy)+(h(x0,y0+1)*(1-sx)+h(x0+1,y0+1)*sx)*sy;
+}
+function fillAt(x,y){
+  if(Math.abs(x)<26&&Math.abs(y)<26)return BRICK;
+  return vn(x+.5,y+.5,60,201)*.65+vn(x+.5,y+.5,26,202)*.35>.56?HEDGE:BRICK;
+}
+
+const CSZ=24,GAP=50,DMAX=170,SUP=64,CLEAR=28; // candidate grid, min gap between nodes (cells), longest link, lookup block, spawn clearance
+const ncache=new Map(),allNodes=[],allRoutes=[];
+function candidate(gx,gy){
+  const k=gx*4099+gy;let c=ncache.get(k);
+  if(c!==undefined)return c;
+  const r=rngFor(gx,gy,11);c=null;
+  if(r()<.9){
+    const x=Math.floor(gx*CSZ+r()*CSZ),y=Math.floor(gy*CSZ+r()*CSZ),t=r(),type=t<.3?'marble':t<.6?'padded':'corn',pri=r(),seed=Math.floor(r()*1e9);
+    const n={id:gx+','+gy,gx,gy,type,x,y,pri,seed,acc:undefined,built:false,pocket:undefined,own:null,partners:null,routes:null};
+    if(type==='corn'){n.Rc=6+Math.floor(r()*4);n.rad=n.Rc+4}
+    else{n.n=type==='marble'?(r()<.5?8:10):2+Math.floor(r()*6);n.rad=n.n/2;n.x0=x-(n.n>>1);n.y0=y-(n.n>>1);n.room=mkRoom(type,n.x0,n.y0,n.n)}
+    if(Math.hypot(x,y)>=CLEAR+n.rad+6){c=n;allNodes.push(n)}
+  }
+  ncache.set(k,c);return c;
+}
+// random sequential placement: a candidate stays unless a higher-priority accepted candidate is too close
+function accepted(c){
+  if(c.acc!==undefined)return c.acc;
+  for(let dx=-4;dx<=4;dx++)for(let dy=-4;dy<=4;dy++){
+    if(!dx&&!dy)continue;
+    const o=candidate(c.gx+dx,c.gy+dy);
+    if(!o||o.pri<=c.pri)continue;
+    if(Math.hypot(o.x-c.x,o.y-c.y)<GAP+c.rad+o.rad&&accepted(o)){c.acc=false;return false}
+  }
+  c.acc=true;return true;
+}
+function nodesNear(cx,cy,range){
+  const out=[];
+  for(let gx=Math.floor((cx-range)/CSZ);gx<=Math.floor((cx+range)/CSZ);gx++)for(let gy=Math.floor((cy-range)/CSZ);gy<=Math.floor((cy+range)/CSZ);gy++){
+    const c=candidate(gx,gy);
+    if(c&&accepted(c)&&Math.hypot(c.x-cx,c.y-cy)<=range+c.rad)out.push(c);
+  }
+  return out;
+}
+const nodeBox=n=>n.type==='corn'?[n.x-n.rad,n.y-n.rad,n.x+n.rad,n.y+n.rad]:[n.x0,n.y0,n.x0+n.n-1,n.y0+n.n-1];
+const obstacleRect=n=>{const b=nodeBox(n);return [b[0]-2,b[1]-2,b[2]+2,b[3]+2]};
+const S=(x1,y1,x2,y2,key)=>({x1:Math.min(x1,x2),y1:Math.min(y1,y2),x2:Math.max(x1,x2),y2:Math.max(y1,y2),key});
+function collides(segs,own,all){
+  for(const s of segs){
+    if(s.x1<=CLEAR+3&&s.x2>=-CLEAR-3&&s.y1<=CLEAR+3&&s.y2>=-CLEAR-3)return true;
+    for(const n of all){
+      if(own.includes(n)){if(s.x1<=n.x0+n.n-1&&s.x2>=n.x0&&s.y1<=n.y0+n.n-1&&s.y2>=n.y0)return true}
+      else{const b=obstacleRect(n);if(s.x1<=b[2]&&s.x2>=b[0]&&s.y1<=b[3]&&s.y2>=b[1])return true}
+    }
+  }
+  return false;
+}
+// side doors out into the maze every so often along a hall, plus doors at its free ends
+function finishRoute(id,segs,attach,r,ends){
+  const bb=[1e9,1e9,-1e9,-1e9];
+  for(const s of segs){bb[0]=Math.min(bb[0],s.x1);bb[1]=Math.min(bb[1],s.y1);bb[2]=Math.max(bb[2],s.x2);bb[3]=Math.max(bb[3],s.y2)}
+  const route={id,segs,attach,bbox:bb,doors:[],doorSet:new Set(),built:false};
+  const add=(hx,hy,ox,oy)=>{route.doors.push({hx,hy,ox,oy});route.doorSet.add(K(ox,oy))};
+  for(const s of segs){
+    const len=Math.max(s.x2-s.x1,s.y2-s.y1)+1;if(len<6)continue;
+    const horiz=s.y1===s.y2;
+    for(let t=3+Math.floor(r()*8);t<len-3;t+=14+Math.floor(r()*10)){
+      const side=r()<.5?-1:1;
+      for(const sd of (r()<.3?[-1,1]:[side])){if(horiz)add(s.x1+t,s.y1,s.x1+t,s.y1+sd);else add(s.x1,s.y1+t,s.x1+sd,s.y1+t)}
+    }
+  }
+  for(const e of ends)add(e.x,e.y,e.x+e.dx,e.y+e.dy);
+  if(!route.doors.length){const s=segs[0],mx=(s.x1+s.x2)>>1,my=(s.y1+s.y2)>>1;add(mx,my,mx,my+1)}
+  allRoutes.push(route);return route;
+}
+// which two nodes of the matching kind each marble room / padded cell reaches for
+function ownPartners(n){
+  if(n.own)return n.own;
+  const want=n.type==='marble'?'padded':n.type==='padded'?'marble':null;
+  n.own=want?nodesNear(n.x,n.y,DMAX).filter(m=>m.type===want).sort((a,b)=>Math.hypot(a.x-n.x,a.y-n.y)-Math.hypot(b.x-n.x,b.y-n.y)).slice(0,2):[];
+  return n.own;
+}
+function partnersOf(n){
+  if(n.partners)return n.partners;
+  const out=ownPartners(n).slice(),want=n.type==='marble'?'padded':n.type==='padded'?'marble':null;
+  if(want)for(const m of nodesNear(n.x,n.y,DMAX))if(m.type===want&&!out.includes(m)&&ownPartners(m).includes(n))out.push(m);
+  return n.partners=out;
+}
+const lcache=new Map();
+function getRoute(M,P){const key=M.id+'|'+P.id;let r=lcache.get(key);if(r===undefined){r=buildLinkRoute(M,P);lcache.set(key,r)}return r}
+function buildLinkRoute(M,P){
+  const r=rngFor(M.seed,P.seed,41),all=new Set(nodesNear((M.x+P.x)/2,(M.y+P.y)/2,Math.hypot(M.x-P.x,M.y-P.y)/2+20));
+  all.add(M);all.add(P);
+  for(let at=0;at<12;at++){
+    // red leaves the marble room east or west, towards the padded cell, and never passes the green column
+    const east=P.x>M.x+3?true:P.x<M.x-3?false:r()<.5,yr=M.y0+Math.floor(r()*M.n);
+    const xs=east?M.x0+M.n:M.x0-1,mhx=east?M.x0+M.n-1:M.x0;
+    let lr=4+Math.floor(r()*14);lr=Math.max(3,Math.min(lr,Math.abs(P.x-xs)-3));
+    const xe=east?xs+lr-1:xs-lr+1;
+    // green leaves the padded cell north or south, towards the marble room
+    const north=M.y<P.y,xg=P.x0+Math.floor(r()*P.n),ys=north?P.y0-1:P.y0+P.n,pvy=north?P.y0:P.y0+P.n-1;
+    let lg=4+Math.floor(r()*14);lg=Math.max(3,Math.min(lg,Math.abs(ys-M.y)-3));
+    const ye=north?ys-lg+1:ys+lg-1;
+    const red=S(xs,yr,xe,yr,'red'),green=S(xg,ys,xg,ye,'green'),E=[xe,yr],G=[xg,ye];
+    const xm=Math.round(E[0]+(G[0]-E[0])*(.25+r()*.5)),ym=Math.round(E[1]+(G[1]-E[1])*(.25+r()*.5));
+    // blue joins the red end to the green end with a bendy path
+    const pats=[[E,[G[0],E[1]],G],[E,[E[0],G[1]],G],[E,[xm,E[1]],[xm,G[1]],G],[E,[E[0],ym],[G[0],ym],G]];
+    for(let i=pats.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[pats[i],pats[j]]=[pats[j],pats[i]]}
+    for(const pts of pats){
+      const blue=[];
+      for(let i=0;i<pts.length-1;i++)if(pts[i][0]!==pts[i+1][0]||pts[i][1]!==pts[i+1][1])blue.push(S(pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1],'blue'));
+      if(collides([red,green,...blue],[M,P],all))continue;
+      const ends=[],branches=[],bl=blue.filter(s=>Math.max(s.x2-s.x1,s.y2-s.y1)>=8);
+      for(let b=0;b<2&&bl.length;b++){ // short blue side branches that end in a door
+        const s=bl[Math.floor(r()*bl.length)],horiz=s.y1===s.y2,len=horiz?s.x2-s.x1:s.y2-s.y1,t=3+Math.floor(r()*(len-5)),L=6+Math.floor(r()*9),sd=r()<.5?-1:1;
+        const bx=horiz?s.x1+t:s.x1,by=horiz?s.y1:s.y1+t;
+        const br=horiz?S(bx,by,bx,by+sd*L,'blue'):S(bx,by,bx+sd*L,by,'blue');
+        if(!collides([br],[M,P],all)){branches.push(br);ends.push(horiz?{x:bx,y:by+sd*L,dx:0,dy:sd}:{x:bx+sd*L,y:by,dx:sd,dy:0})}
+      }
+      return finishRoute('L'+M.id+'|'+P.id,[red,green,...blue,...branches],[{node:M,hx:mhx,hy:yr,rx:xs,ry:yr},{node:P,hx:xg,hy:pvy,rx:xg,ry:ys}],r,ends);
+    }
+  }
+  return null;
+}
+// a marble room with no padded cell in reach still gets a red hall, a padded cell a green one
+function stubRoute(n){
+  const r=rngFor(n.seed,7,43),all=new Set(nodesNear(n.x,n.y,70));all.add(n);
+  for(let at=0;at<8;at++){
+    const L=12+Math.floor(r()*10);let segs,attach,end;
+    if(n.type==='marble'){
+      const east=r()<.5,yr=n.y0+Math.floor(r()*n.n),xs=east?n.x0+n.n:n.x0-1,xe=east?xs+L-1:xs-L+1;
+      segs=[S(xs,yr,xe,yr,'red')];attach=[{node:n,hx:east?n.x0+n.n-1:n.x0,hy:yr,rx:xs,ry:yr}];end={x:xe,y:yr,dx:east?1:-1,dy:0};
+    }else{
+      const north=r()<.5,xg=n.x0+Math.floor(r()*n.n),ys=north?n.y0-1:n.y0+n.n,ye=north?ys-L+1:ys+L-1;
+      segs=[S(xg,ys,xg,ye,'green')];attach=[{node:n,hx:xg,hy:north?n.y0:n.y0+n.n-1,rx:xg,ry:ys}];end={x:xg,y:ye,dx:0,dy:north?-1:1};
+    }
+    if(!collides(segs,[n],all))return finishRoute('S'+n.id,segs,attach,r,[end]);
+  }
+  return null;
+}
+// some crop circles are boxed in by a rectangle of blue hall, tied to the nearest blue hall by a spur
+function loopRoute(n){
+  const r=rngFor(n.seed,3,47);
+  if(r()>.45)return null;
+  const all=new Set(nodesNear(n.x,n.y,110));all.delete(n);
+  for(let at=0;at<6;at++){
+    const m=n.rad+8+Math.floor(r()*9),x0=n.x-m,x1=n.x+m,y0=n.y-m,y1=n.y+m;
+    const segs=[S(x0,y0,x1,y0,'blue'),S(x0,y1,x1,y1,'blue'),S(x0,y0,x0,y1,'blue'),S(x1,y0,x1,y1,'blue')];
+    if(collides(segs,[],all))continue;
+    let best=null,bd=95;
+    for(const o of nodesNear(n.x,n.y,95))if(o.type!=='corn')for(const rt of routesOfNode(o))for(const sg of rt.segs)if(sg.key==='blue'){
+      const px=Math.max(sg.x1,Math.min(n.x,sg.x2)),py=Math.max(sg.y1,Math.min(n.y,sg.y2)),d=Math.hypot(px-n.x,py-n.y);
+      if(d<bd&&!(sg.y1===sg.y2?(sg.y1>=y0-1&&sg.y1<=y1+1):(sg.x1>=x0-1&&sg.x1<=x1+1))){bd=d;best=sg}
+    }
+    if(best){
+      const horiz=best.y1===best.y2;
+      const sp=horiz?S(Math.max(x0+3,Math.min(n.x,x1-3)),best.y1,Math.max(x0+3,Math.min(n.x,x1-3)),n.y<best.y1?y1:y0,'blue')
+                    :S(best.x1,Math.max(y0+3,Math.min(n.y,y1-3)),n.x<best.x1?x1:x0,Math.max(y0+3,Math.min(n.y,y1-3)),'blue');
+      const inRange=horiz?(sp.x1>=best.x1&&sp.x1<=best.x2):(sp.y1>=best.y1&&sp.y1<=best.y2);
+      if(inRange&&!collides([sp],[],all))segs.push(sp);
+    }
+    return finishRoute('C'+n.id,segs,[],r,[]);
+  }
+  return null;
+}
+function routesOfNode(n){
+  if(n.routes)return n.routes;
+  const out=[];
+  if(n.type==='corn'){const lr=loopRoute(n);if(lr)out.push(lr)}
+  if(n.type!=='corn'){
+    for(const m of partnersOf(n)){const rt=n.type==='marble'?getRoute(n,m):getRoute(m,n);if(rt&&!out.includes(rt))out.push(rt)}
+    if(!out.length){const s=stubRoute(n);if(s)out.push(s)}
+  }
+  return n.routes=out;
+}
+// static halls: long straight corridors, never within 250 tiles of spawn, likelier the further out you go; they can touch anything
+const stcache=new Map();
+function staticRoute(sx,sy){
+  const key=sx*4099+sy;let rt=stcache.get(key);
+  if(rt!==undefined)return rt;
+  rt=null;
+  const r=rngFor(sx,sy,31),dist=Math.hypot((sx+.5)*SUP,(sy+.5)*SUP)*2; // tiles from spawn
+  const p=Math.min(.7,Math.max(0,(dist-250-SUP*2)/2500));
+  if(r()<p){
+    const all=new Set(nodesNear((sx+.5)*SUP,(sy+.5)*SUP,SUP+80));
+    for(let at=0;at<8&&!rt;at++){
+      const horiz=r()<.5,L=50+Math.floor(r()*40),x=sx*SUP+Math.floor(r()*SUP),y=sy*SUP+Math.floor(r()*SUP);
+      const seg=horiz?S(x,y,x+L-1,y,'static'):S(x,y,x,y+L-1,'static');
+      const px=Math.max(seg.x1,Math.min(0,seg.x2)),py=Math.max(seg.y1,Math.min(0,seg.y2));
+      if(Math.hypot(px,py)<127||collides([seg],[],all))continue;
+      rt=finishRoute('s'+key,[seg],[],r,[{x:seg.x1,y:seg.y1,dx:horiz?-1:0,dy:horiz?0:-1},{x:seg.x2,y:seg.y2,dx:horiz?1:0,dy:horiz?0:1}]);
+    }
+  }
+  stcache.set(key,rt);return rt;
+}
+// everything in one SUP x SUP block of cells: the nodes that reach into it and the halls that cross it
+const gcache=new Map();
+function supGeom(sx,sy){
+  const key=sx*4099+sy;let g=gcache.get(key);if(g)return g;
+  const x0=sx*SUP,y0=sy*SUP,x1=x0+SUP-1,y1=y0+SUP-1,cx=x0+SUP/2,cy=y0+SUP/2;
+  const near=nodesNear(cx,cy,SUP/2+DMAX+14),hits=b=>b[0]<=x1+1&&b[2]>=x0-1&&b[1]<=y1+1&&b[3]>=y0-1;
+  const nodes=near.filter(n=>hits(nodeBox(n))),routes=[],seenR=new Set();
+  const add=r=>{if(r&&!seenR.has(r.id)){seenR.add(r.id);if(hits(r.bbox))routes.push(r)}};
+  for(const n of near)for(const r of routesOfNode(n))add(r);
+  for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)add(staticRoute(sx+a,sy+b));
+  g={nodes,routes};gcache.set(key,g);return g;
+}
+const HPRI={red:0,green:1,blue:2,static:3};
+function hallKey(g,cx,cy){
+  let best=null,bp=9;
+  for(const r of g.routes){
+    const bb=r.bbox;if(cx<bb[0]||cx>bb[2]||cy<bb[1]||cy>bb[3])continue;
+    for(const s of r.segs)if(cx>=s.x1&&cx<=s.x2&&cy>=s.y1&&cy<=s.y2&&HPRI[s.key]<bp){bp=HPRI[s.key];best=s.key}
+  }
+  return best;
+}
+// a cell that sits in the way of a pocket flood: a hall, a room, or another crop circle
+function isObstacle(cx,cy,self){
+  const g=supGeom(Math.floor(cx/SUP),Math.floor(cy/SUP));
+  for(const n of g.nodes){
+    if(n===self)continue;
+    if(n.type==='corn'){if(Math.hypot(cx-n.x,cy-n.y)<=n.Rc)return true}
+    else if(cx>=n.x0&&cx<n.x0+n.n&&cy>=n.y0&&cy<n.y0+n.n)return true;
+  }
+  return hallKey(g,cx,cy)!==null;
+}
+// is this crop circle boxed in? flood the ground around it; if the flood is walled in, that pocket gets brick edges and a hedge maze
+function pocketOf(n){
+  if(n.pocket!==undefined)return n.pocket;
+  const CAP=22000,vis=new Set([K(n.x,n.y)]),q=[[n.x,n.y]],edge=new Set();
+  for(let h=0;h<q.length&&q.length<=CAP;h++){
+    const [x,y]=q[h];
+    for(const o of DIRS){
+      const nx=x+o[0],ny=y+o[1],k=K(nx,ny);
+      if(vis.has(k))continue;
+      if(isObstacle(nx,ny,n)){edge.add(K(x,y));continue}
+      vis.add(k);q.push([nx,ny]);
+    }
+  }
+  if(q.length>CAP)return n.pocket=null;
+  const brick=new Set(edge);                        // the inner edge of the loop: 2 cells of brick
+  for(const [x,y] of q)if(!brick.has(K(x,y)))for(const o of DIRS)if(edge.has(K(x+o[0],y+o[1]))){brick.add(K(x,y));break}
+  return n.pocket={cells:vis,brick};
+}
+const pcache=new Map();
+function pocketNodes(sx,sy){
+  const key=sx*4099+sy;let l=pcache.get(key);
+  if(!l){l=nodesNear(sx*SUP+SUP/2,sy*SUP+SUP/2,SUP/2+200).filter(n=>n.type==='corn'&&pocketOf(n));pcache.set(key,l)}
+  return l;
+}
+
+/* ---------- what is in a cell ---------- */
+// host = region type, rm = room, cc = crop circle, gate = circle whose gate opens here, door = halls with a side door opening onto this cell, struct = halls/rooms/circles
+const icache=new Map();
+function computeCell(cx,cy){
+  const sx=Math.floor(cx/SUP),sy=Math.floor(cy/SUP),g=supGeom(sx,sy);
+  let host=null,rm=null,cc=null,gate=null;
+  for(const n of g.nodes){
+    if(n.type==='corn'){
+      const d=Math.hypot(cx-n.x,cy-n.y);
+      if(d<=n.Rc)return {host:CORN,rm:null,cc:n,gate:null,door:null,struct:true};
+      if(d<=n.rad)host=HEDGE;                                                            // 4-cell hedge ring round every crop circle
+      if((Math.abs(cx-n.x)===n.Rc+1&&cy===n.y)||(Math.abs(cy-n.y)===n.Rc+1&&cx===n.x))gate=n; // where the four gates open outwards
+    }else if(cx>=n.x0&&cx<n.x0+n.n&&cy>=n.y0&&cy<n.y0+n.n)return {host:n.type==='marble'?RED:GREEN,rm:n.room,cc:null,gate:null,door:null,struct:true};
+  }
+  const hk=host?null:hallKey(g,cx,cy);
+  if(hk)return {host:BYKEY[hk],rm:null,cc:null,gate:null,door:null,struct:true};
+  if(!host){
+    for(const n of pocketNodes(sx,sy)){const p=n.pocket,k=K(cx,cy);if(p.cells.has(k)){host=p.brick.has(k)?BRICK:HEDGE;break}}
+    if(!host)host=fillAt(cx,cy);
+  }
+  let door=null;
+  for(const r of g.routes)if(r.doorSet.has(K(cx,cy)))(door=door||[]).push(r);
+  return {host,rm,cc,gate,door,struct:false};
+}
+function cellInfo(cx,cy){const k=K(cx,cy);let c=icache.get(k);if(!c){c=computeCell(cx,cy);icache.set(k,c)}return c}
+const hostAt=(cx,cy)=>cellInfo(cx,cy).host,roomAtCell=(cx,cy)=>cellInfo(cx,cy).rm;
+// tile-level lookups: a tile is inside a room if it is in the room's open rectangle
+const inRoomTile=(rm,tx,ty)=>rm&&tx>=rm.wx0&&tx<rm.wx1&&ty>=rm.wy0&&ty<rm.wy1;
+function regionAt(tx,ty){const ci=cellInfo(tx>>1,ty>>1);return inRoomTile(ci.rm,tx,ty)?ci.rm.biome:ci.host}
+function tileH(tx,ty){const rm=cellInfo(tx>>1,ty>>1).rm;return inRoomTile(rm,tx,ty)?rm.h:1}
+const tileCol=(tx,ty)=>regionAt(tx,ty).col;
+function resetWorld(){for(const n of allNodes)n.built=false;for(const r of allRoutes)r.built=false}
+
+// where the nearest place of a kind is, for the debug "walk to" menu
+const hostMatch=(x,y,key)=>{const ci=cellInfo(x,y);return key==='padded'||key==='marble'?!!ci.rm&&ci.rm.kind===key:ci.host.key===key&&!ci.rm};
+function findNearest(key,cx,cy){
+  let best=null,bd=1e18;
+  const consider=(x,y)=>{const d=Math.hypot(x-cx,y-cy);if(d<bd&&hostMatch(x,y,key)){bd=d;best={x,y}}};
+  if(key==='brick'||key==='hedge'){
+    for(let rr=0;rr<=24&&!best;rr++)for(let a=-rr;a<=rr;a++)for(let b=-rr;b<=rr;b++){if(Math.max(Math.abs(a),Math.abs(b))===rr)consider(cx+a*6,cy+b*6)}
+    return best;
+  }
+  const sx0=Math.floor(cx/SUP),sy0=Math.floor(cy/SUP);
+  for(let rr=0;rr<=9;rr++){
+    for(let a=-rr;a<=rr;a++)for(let b=-rr;b<=rr;b++){
+      if(Math.max(Math.abs(a),Math.abs(b))!==rr)continue;
+      const g=supGeom(sx0+a,sy0+b);
+      for(const n of g.nodes)if(n.type===key||(key==='marble'&&n.type==='marble'))consider(n.x,n.y);
+      if(key==='red'||key==='green'||key==='blue'||key==='static')for(const r of g.routes)for(const s of r.segs)if(s.key===key){
+        const mx=(s.x1+s.x2)>>1,my=(s.y1+s.y2)>>1;consider(mx,my);consider(s.x1,s.y1);consider(s.x2,s.y2);
+      }
+    }
+    if(best&&bd<rr*SUP*.9)break;
+  }
+  return best;
+}
+
+/* ---------- endless maze ---------- */
+const cells=new Map(); // cell -> bitmask of open sides: 1 N, 2 E, 4 S, 8 W
+const roomSet=new Set(); // cells that belong to a big open room (the pillars between four of them are removed)
+const DIRS=[[0,-1,1,4],[1,0,2,8],[0,1,4,1],[-1,0,8,2]];
+const R=6; let active=[{x:0,y:0}];
+cells.set(K(0,0),0);
+const MAX_STRAIGHT=14;  // absolute cap; each biome sets its own lower limit
+const LONG=4;          // a hallway this many rooms or more counts as long
+const LONG_GAP=6;      // no other long hallway may start within this many rooms
+const longSpots=[];
+function straightBack(x,y,di){
+  const ob=DIRS[(di+2)%4];let n=0;
+  while(n<MAX_STRAIGHT&&(cells.get(K(x,y))&ob[2])){x+=ob[0];y+=ob[1];n++}
+  return n;
+}
+const cellBiome=c=>hostAt(c.x,c.y);
+function allowed(c,di){
+  const o=DIRS[di],tx=c.x+o[0],ty=c.y+o[1];
+  if(cellInfo(tx,ty).struct)return false; // halls, rooms and crop circles are only ever built by their own builders
+  const B=cellBiome(c),len=straightBack(c.x,c.y,di)+2;
+  if(len>B.run)return false;
+  if(len===LONG&&!B.longOK)for(const h of longSpots)if(Math.max(Math.abs(h.x-c.x),Math.abs(h.y-c.y))<=LONG_GAP)return false;
+  return true;
+}
+// a pillar (even,even tile) is removed when the four cells around it belong to one room and are joined to each other
+function pillarOpen(tx,ty){
+  const cx=(tx>>1)-1,cy=(ty>>1)-1,a=K(cx,cy);
+  if(!roomSet.has(a)||!roomSet.has(K(cx+1,cy))||!roomSet.has(K(cx,cy+1))||!roomSet.has(K(cx+1,cy+1)))return false;
+  const ba=cells.get(a);
+  return !!((ba&2)&&(ba&4)&&(cells.get(K(cx+1,cy))&4)&&(cells.get(K(cx,cy+1))&2));
+}
+// marble halls keep every other pillar as a floor-to-ceiling column, giving rows of columns
+function isColumn(tx,ty){
+  const rm=roomAtCell((tx>>1)-1,(ty>>1)-1);
+  if(!rm||rm.kind!=='marble')return false;
+  const i=(tx>>1)-rm.x,j=(ty>>1)-rm.y;
+  return !!((i&1)&&(j&1));
+}
+// a room is a block of cells joined together; its only doors are the ends of the halls that attach to it
+function buildRoom(rm){
+  const keys=new Set();
+  for(let i=0;i<rm.n;i++)for(let j=0;j<rm.n;j++)keys.add(K(rm.x+i,rm.y+j));
+  for(let i=0;i<rm.n;i++)for(let j=0;j<rm.n;j++){
+    const x=rm.x+i,y=rm.y+j,k=K(x,y);
+    let bits=cells.get(k)||0;
+    for(const d of DIRS)if(keys.has(K(x+d[0],y+d[1])))bits|=d[2];
+    cells.set(k,bits);roomSet.add(k);
+  }
+}
+function setBit(x,y,b){const k=K(x,y);cells.set(k,(cells.get(k)||0)|b)}
+function link(x1,y1,x2,y2){const di=DIRS.findIndex(o=>o[0]===x2-x1&&o[1]===y2-y1);setBit(x1,y1,DIRS[di][2]);setBit(x2,y2,DIRS[di][3])}
+const pending=new Set(); // halls that are reachable (they touch something already built) but not built yet; built when you get near
+function buildNode(n){if(n.built)return;n.built=true;buildRoom(n.room)}
+function buildRoute(r){
+  if(r.built)return;r.built=true;pending.delete(r);
+  for(const s of r.segs){
+    for(let x=s.x1;x<=s.x2;x++)for(let y=s.y1;y<=s.y2;y++)if(!cells.has(K(x,y)))cells.set(K(x,y),0);
+    if(s.x1!==s.x2)for(let x=s.x1;x<s.x2;x++)link(x,s.y1,x+1,s.y1);
+    if(s.y1!==s.y2)for(let y=s.y1;y<s.y2;y++)link(s.x1,y,s.x1,y+1);
+  }
+  for(const a of r.attach){buildNode(a.node);link(a.hx,a.hy,a.rx,a.ry)}
+  for(const d of r.doors){ // side doors: open onto plain ground (or, for static ends, onto any hall)
+    const ti=cellInfo(d.ox,d.oy);
+    if(ti.struct&&!(ti.host&&ti.host.key!=='corn'&&!ti.rm&&!ti.cc&&r.segs[0].key==='static'))continue;
+    if(!cells.has(K(d.ox,d.oy))){cells.set(K(d.ox,d.oy),0);if(!ti.struct)active.push({x:d.ox,y:d.oy})}
+    link(d.hx,d.hy,d.ox,d.oy);
+  }
+  // whatever crosses or touches this hall, and the other halls of the rooms it reaches, can be reached from here
+  const bb=r.bbox,seenR=new Set();
+  for(let sx=Math.floor((bb[0]-1)/SUP);sx<=Math.floor((bb[2]+1)/SUP);sx++)for(let sy=Math.floor((bb[1]-1)/SUP);sy<=Math.floor((bb[3]+1)/SUP);sy++){
+    for(const r2 of supGeom(sx,sy).routes){
+      if(r2===r||r2.built||seenR.has(r2))continue;seenR.add(r2);
+      if(r.segs.some(a=>r2.segs.some(b=>a.x1<=b.x2+1&&a.x2>=b.x1-1&&a.y1<=b.y2+1&&a.y2>=b.y1-1)))pending.add(r2);
+    }
+  }
+  for(const a of r.attach)for(const r2 of routesOfNode(a.node))if(r2!==r&&!r2.built)pending.add(r2);
+}
+function buildPendingNear(pcx,pcy){
+  let todo=null;
+  for(const r of pending){
+    const b=r.bbox,dx=Math.max(b[0]-pcx,0,pcx-b[2]),dy=Math.max(b[1]-pcy,0,pcy-b[3]);
+    if(Math.max(dx,dy)<=30)(todo=todo||[]).push(r);
+  }
+  if(todo)for(const r of todo)buildRoute(r);
+}
+// crop circle maze with 4-fold rotational symmetry: a random maze in one quarter, copied round the centre by 90 degrees each time
+const patCache=new Map();
+function circlePattern(Rc,seed){
+  const key=Rc+','+seed,hit=patCache.get(key);if(hit)return hit;
+  const r=rngFor(seed,Rc,51),R2=Rc*Rc+.001,inDisc=(x,y)=>x*x+y*y<=R2;
+  const D=[],inD=new Set(),dk=(x,y)=>x*256+y;
+  for(let x=1;x<=Rc;x++)for(let y=0;y<=Rc;y++)if(inDisc(x,y)){D.push([x,y]);inD.add(dk(x,y))}
+  const rot=(x,y,k)=>{for(let i=0;i<k;i++){const t=x;x=-y;y=t}return [x,y]};
+  const bits=new Map(),addE=(x1,y1,x2,y2)=>{
+    const di=DIRS.findIndex(o=>o[0]===x2-x1&&o[1]===y2-y1);
+    const k1=x1+','+y1,k2=x2+','+y2;
+    bits.set(k1,(bits.get(k1)||0)|DIRS[di][2]);bits.set(k2,(bits.get(k2)||0)|DIRS[di][3]);
+  };
+  const orbit=(x1,y1,x2,y2)=>{for(let k=0;k<4;k++){const a=rot(x1,y1,k),b=rot(x2,y2,k);addE(a[0],a[1],b[0],b[1])}};
+  // random spanning tree of one quarter (randomised Prim)
+  const start=D[Math.floor(r()*D.length)],inT=new Set([dk(start[0],start[1])]),fr=[];
+  const push=(x,y)=>{for(const o of DIRS){const nx=x+o[0],ny=y+o[1];if(inD.has(dk(nx,ny))&&!inT.has(dk(nx,ny)))fr.push([x,y,nx,ny])}};
+  push(start[0],start[1]);
+  while(fr.length){
+    const i=Math.floor(r()*fr.length),e=fr[i];fr[i]=fr[fr.length-1];fr.pop();
+    if(inT.has(dk(e[2],e[3])))continue;
+    inT.add(dk(e[2],e[3]));orbit(e[0],e[1],e[2],e[3]);push(e[2],e[3]);
+  }
+  orbit(0,0,1,0);                                       // the centre joins all four quarters
+  let made=0;                                           // two links between neighbouring quarters make the loops round the middle
+  for(let t=0;t<40&&made<2;t++){const x=2+Math.floor(r()*Math.max(1,Rc-2));if(inDisc(x,-1)&&inDisc(x,0)){orbit(x,0,x,-1);made++}}
+  const out=[];for(const [k,b] of bits){const [x,y]=k.split(',').map(Number);out.push([x,y,b])}
+  patCache.set(key,out);return out;
+}
+function buildCircle(n){
+  if(n.built)return;n.built=true;
+  for(const [dx,dy,b] of circlePattern(n.Rc,n.seed))setBit(n.x+dx,n.y+dy,b);
+  for(let k=0;k<4;k++){ // four gates, one on each side, opening onto the hedge ring
+    let gx=n.Rc,gy=0,ox=1,oy=0;
+    for(let i=0;i<k;i++){let t=gx;gx=-gy;gy=t;t=ox;ox=-oy;oy=t}
+    const g={x:n.x+gx,y:n.y+gy},o={x:g.x+ox,y:g.y+oy},ti=cellInfo(o.x,o.y);
+    if(ti.struct)continue;
+    if(!cells.has(K(o.x,o.y))){cells.set(K(o.x,o.y),0);active.push(o)}
+    link(g.x,g.y,o.x,o.y);
+  }
+}
+let failKey=null;
+function freeDirs(c){const r=[];DIRS.forEach((o,di)=>{if(!cells.has(K(c.x+o[0],c.y+o[1]))&&allowed(c,di))r.push(di)});return r}
+function grow(pcx,pcy){
+  const near=c=>Math.max(Math.abs(c.x-pcx),Math.abs(c.y-pcy))<=R;
+  const free=freeDirs;
+  let pick=-1;
+  for(let t=0;t<30&&pick<0&&active.length;t++){
+    const i=Math.random()<.35?active.length-1-Math.floor(Math.random()*Math.min(4,active.length)):Math.floor(Math.random()*active.length);
+    if(near(active[i])&&free(active[i]).length)pick=i;
+  }
+  if(pick<0){
+    const kk=K(pcx,pcy);
+    if(failKey===kk)return false;
+    active=active.filter(c=>free(c).length);
+    const el=[];
+    active.forEach((c,i)=>{if(near(c))el.push(i)});
+    if(!el.length){failKey=kk;return false}
+    pick=el[Math.floor(Math.random()*el.length)];
+  }
+  const c=active[pick],opts=free(c),B=cellBiome(c),bits=cells.get(K(c.x,c.y));
+  const st=opts.filter(d=>bits&DIRS[(d+2)%4][2]),tn=opts.filter(d=>!st.includes(d));
+  const rp=a=>a[Math.floor(Math.random()*a.length)];
+  const di=st.length&&(!tn.length||Math.random()<B.straight)?st[0]:rp(tn.length?tn:opts),o=DIRS[di];
+  if(!B.longOK&&straightBack(c.x,c.y,di)+2===LONG)longSpots.push({x:c.x+o[0],y:c.y+o[1]});
+  const nx=c.x+o[0],ny=c.y+o[1];
+  cells.set(K(c.x,c.y),bits|o[2]);
+  cells.set(K(nx,ny),o[3]);
+  active.push({x:nx,y:ny});
+  const ci=cellInfo(nx,ny);
+  if(ci.door)for(const r of ci.door)buildRoute(r); // reaching a hall's side door builds the hall
+  if(ci.gate)buildCircle(ci.gate);                 // reaching a crop circle's gate builds the circle
+  if(Math.random()<B.loop){
+    const cand=[0,1,2,3].filter(e=>{const m=DIRS[e],qx=nx+m[0],qy=ny+m[1];return cells.has(K(qx,qy))&&!(cells.get(K(nx,ny))&m[2])&&!cellInfo(qx,qy).struct&&straightBack(nx,ny,e)+straightBack(qx,qy,(e+2)%4)+2<LONG});
+    if(cand.length){const m=DIRS[rp(cand)];cells.set(K(nx,ny),cells.get(K(nx,ny))|m[2]);const qk=K(nx+m[0],ny+m[1]);cells.set(qk,cells.get(qk)|m[3])}
+  }
+  failKey=null;
+  return true;
+}
+// tile grid: odd,odd = room; even,odd / odd,even = doorway or wall; even,even = pillar (or a marble column)
+function wall(tx,ty){
+  const ox=tx&1,oy=ty&1;
+  if(!ox&&!oy)return !pillarOpen(tx,ty)||isColumn(tx,ty);
+  if(ox&&oy)return !cells.has(K((tx-1)>>1,(ty-1)>>1));
+  if(oy){const b=cells.get(K((tx>>1)-1,(ty-1)>>1));return b===undefined||!(b&2)}
+  const b=cells.get(K((tx-1)>>1,(ty>>1)-1));return b===undefined||!(b&4);
+}
+// a doorway tile between an indoor cell and an outdoor cell gets a door frame
+const fcache=new Map();
+function isFrame(tx,ty){
+  if(((tx^ty)&1)===0)return false;
+  const k=K(tx,ty);let v=fcache.get(k);
+  if(v===undefined){
+    let ax,ay,bx,by;
+    if(ty&1){ax=(tx>>1)-1;ay=(ty-1)>>1;bx=tx>>1;by=ay}else{ax=(tx-1)>>1;ay=(ty>>1)-1;bx=ax;by=ty>>1}
+    v=hostAt(ax,ay).indoor!==hostAt(bx,by).indoor;fcache.set(k,v);
+  }
+  return v;
+}
+/* ---------- player ---------- */
+const P={x:1.5,y:1.5,a:0};
+const seen=new Set(),seenList=[],marks=new Map();
+function reset(){
+  cells.clear();roomSet.clear();pending.clear();resetWorld();active=[{x:0,y:0}];cells.set(K(0,0),0);longSpots.length=0;failKey=null;
+  seen.clear();seenList.length=0;marks.clear();seen.add(K(0,0));seenList.push({x:0,y:0});
+  P.x=1.5;P.y=1.5;
+  for(let i=0;i<500;i++)grow(0,0);
+  const b=cells.get(K(0,0));P.a=b&2?0:b&4?Math.PI/2:b&8?Math.PI:-Math.PI/2;
+}
+reset();
+function hit(x,y,r){return wall(Math.floor(x-r),Math.floor(y-r))||wall(Math.floor(x+r),Math.floor(y-r))||wall(Math.floor(x-r),Math.floor(y+r))||wall(Math.floor(x+r),Math.floor(y+r))}
+function move(nx,ny){if(!hit(nx,P.y,.22))P.x=nx;if(!hit(P.x,ny,.22))P.y=ny}
+
+const keys={};let showMap=true,bigMap=false,RUN=5.5;
+const MOVE=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE']);
+addEventListener('keydown',e=>{
+  if(e.target&&e.target.tagName==='INPUT'){if(e.code==='Escape')openPanel(null);return}
+  if(e.key.startsWith('Arrow'))e.preventDefault();
+  keys[e.code]=1;
+  if(MOVE.has(e.code)&&!bigMap)setAuto(null);
+  if(e.code==='KeyN')showMap=!showMap;
+  if(e.code==='KeyM')bigMap=!bigMap;
+  if(e.code==='Escape'){if(panelOpen())openPanel(null);else if(autoOpen&&!auto)setAuto(null);else bigMap=false}
+  if(bigMap){if(e.code==='Equal'||e.code==='NumpadAdd')zoomBy(1.25);if(e.code==='Minus'||e.code==='NumpadSubtract')zoomBy(.8);if(e.code==='Digit0')view.fit=true}
+});
+addEventListener('keyup',e=>keys[e.code]=0);
+document.querySelectorAll('.pad button').forEach(b=>{
+  const k=b.dataset.k;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=1;if(k!=='Sprint'&&!bigMap)setAuto(null)});
+  ['pointerup','pointerleave','pointercancel'].forEach(t=>b.addEventListener(t,()=>keys[k]=0));
+});
+
+/* ---------- footsteps ---------- */
+let AC=null,MG=null,volume=.7,stepAcc=0,foot=false,noiseBuf=null;
+function unlock(){
+  if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();MG=AC.createGain();MG.gain.value=volume;MG.connect(AC.destination)}catch(e){}}
+  if(AC&&AC.state==='suspended')AC.resume();
+}
+addEventListener('keydown',unlock);addEventListener('pointerdown',unlock);
+function step(type,foot,run){
+  if(!AC||!MG||volume<=0||AC.state!=='running')return;
+  const t=AC.currentTime,S=[{f:1700,d:.09,v:.55,th:95,q:.7},{f:700,d:.15,v:.5,th:70,q:.5},{f:3000,d:.07,v:.38,th:140,q:1.2},{f:380,d:.2,v:.32,th:62,q:.4,a:.025,o:.42}][type];
+  if(!noiseBuf){noiseBuf=AC.createBuffer(1,AC.sampleRate*.3|0,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  const vol=(run?1.2:1)*(.85+Math.random()*.3)*.5,fr=(foot?1:.9)*(run?1.1:1)*(.95+Math.random()*.1);
+  const src=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();
+  src.buffer=noiseBuf;fl.type=type===2?'bandpass':'lowpass';fl.frequency.value=S.f*fr;fl.Q.value=S.q;
+  const at=S.a||0;g.gain.setValueAtTime(at?.0001:S.v*vol,t);if(at)g.gain.linearRampToValueAtTime(S.v*vol,t+at);g.gain.exponentialRampToValueAtTime(.001,t+S.d);
+  src.connect(fl);fl.connect(g);
+  const o=AC.createOscillator(),og=AC.createGain();
+  o.frequency.setValueAtTime(S.th*fr,t);o.frequency.exponentialRampToValueAtTime(40,t+.1);
+  og.gain.setValueAtTime((S.o||.45)*vol,t);og.gain.exponentialRampToValueAtTime(.001,t+.11);
+  o.connect(og);
+  let out=MG;
+  if(AC.createStereoPanner){const p=AC.createStereoPanner();p.pan.value=foot?.15:-.15;p.connect(MG);out=p}
+  g.connect(out);og.connect(out);
+  src.start(t,Math.random()*.1,S.d+.05);o.start(t);o.stop(t+.12);
+}
+
+/* ---------- auto walker ---------- */
+// auto: null | 'explore' | 'home' (the origin) | 'to' (the nearest biome of a kind, set from the debug menu)
+let auto=null,autoTarget=null,autoOpen=false,path=[],stuck=0;
+const ab=document.getElementById('ab'),ab2=document.getElementById('ab2'),abe=document.getElementById('abe'),abo=document.getElementById('abo');
+function updateAutoUI(){
+  const two=autoOpen&&auto!=='to';
+  ab.style.display=two?'none':'block';
+  ab2.classList.toggle('show',two);
+  ab.classList.toggle('on',auto==='to');
+  ab.textContent=auto==='to'?'Stop walking':'Auto walk';
+  abe.classList.toggle('on',auto==='explore');abo.classList.toggle('on',auto==='home');
+}
+function setAuto(m,tgt){
+  auto=m||null;autoTarget=tgt||null;path=[];stuck=0;
+  autoOpen=m==='explore'||m==='home';
+  updateAutoUI();
+}
+ab.addEventListener('click',()=>{ab.blur();if(auto==='to'){setAuto(null);return}autoOpen=true;updateAutoUI()});
+abe.addEventListener('click',()=>{abe.blur();setAuto(auto==='explore'?null:'explore')});
+abo.addEventListener('click',()=>{abo.blur();setAuto(auto==='home'?null:'home')});
+updateAutoUI();
+// tiles the player has marked on the map count as solid walls for the walker
+const edgeBlocked=(x,y,o)=>marks.size>0&&(marks.has(K(2*x+1+o[0],2*y+1+o[1]))||marks.has(K(2*(x+o[0])+1,2*(y+o[1])+1)));
+// breadth-first search over the cells that exist; returns the cells to walk through
+function bfs(sx,sy,goal,rnd,cap){
+  const root={x:sx,y:sy,p:null},vis=new Map([[K(sx,sy),root]]),q=[root];
+  for(let h=0;h<q.length&&h<(cap||30000);h++){
+    const n=q[h];
+    if(h&&goal(n.x,n.y)){const out=[];for(let m=n;m.p;m=m.p)out.push({x:m.x,y:m.y});return out.reverse()}
+    const b=cells.get(K(n.x,n.y))||0,ds=rnd?DIRS.slice().sort(()=>Math.random()-.5):DIRS;
+    for(const o of ds)if((b&o[2])&&!edgeBlocked(n.x,n.y,o)){const x=n.x+o[0],y=n.y+o[1],k=K(x,y);if(!vis.has(k)){const m={x,y,p:n};vis.set(k,m);q.push(m)}}
+  }
+  return [];
+}
+// head for a far-off target through a maze that only exists near us: walk to the unseen cell that looks closest to it
+let PW=.01;
+function planTo(sx,sy,tg){
+  const root={x:sx,y:sy,p:null,d:0},vis=new Map([[K(sx,sy),root]]),q=[root];
+  let best=null,bs=1e18;
+  for(let h=0;h<q.length&&h<40000;h++){
+    const n=q[h];
+    if(h&&!seen.has(K(n.x,n.y))){const s=Math.hypot(n.x-tg.x,n.y-tg.y)+PW*n.d;if(s<bs){bs=s;best=n}}
+    const b=cells.get(K(n.x,n.y))||0;
+    for(const o of DIRS)if((b&o[2])&&!edgeBlocked(n.x,n.y,o)){const x=n.x+o[0],y=n.y+o[1],k=K(x,y);if(!vis.has(k)){const m={x,y,p:n,d:n.d+1};vis.set(k,m);q.push(m)}}
+  }
+  if(!best)return [];
+  const out=[];for(let m=best;m.p;m=m.p)out.push({x:m.x,y:m.y});return out.reverse();
+}
+function arrived(key){
+  if(key==='padded'||key==='marble')return regionAt(Math.floor(P.x),Math.floor(P.y)).key===key;
+  return hostAt(Math.floor(P.x/2),Math.floor(P.y/2)).key===key;
+}
+function dmsg(t){document.getElementById('dmsg').textContent=t||''}
+// The world map tells us exactly where the target is, but the maze only exists near us. So we "scout": grow the maze ahead of time, always from the
+// open end that is closest to the target, until a cell of the wanted kind exists. The walker then just follows the known route.
+const matchCell=(x,y,key)=>{const ci=cellInfo(x,y);return key==='padded'||key==='marble'?!!ci.rm&&ci.rm.kind===key:ci.host.key===key};
+function findExisting(tg){
+  let best=null,bd=1e18;
+  for(let dx=-4;dx<=4;dx++)for(let dy=-4;dy<=4;dy++){
+    const x=tg.x+dx,y=tg.y+dy;
+    if(cells.has(K(x,y))&&matchCell(x,y,tg.key)){const d=dx*dx+dy*dy;if(d<bd){bd=d;best={x,y}}}
+  }
+  return best;
+}
+function scout(tg){
+  const t0=performance.now();
+  for(let it=0;it<40&&performance.now()-t0<7;it++){
+    const f=findExisting(tg);if(f)return f;
+    let best=null,bd=1e18;const dead=new Set();
+    for(const c of active){
+      const d=(c.x-tg.x)*(c.x-tg.x)+(c.y-tg.y)*(c.y-tg.y);
+      if(d<bd){if(freeDirs(c).length){bd=d;best=c}else dead.add(c)}
+    }
+    if(dead.size)active=active.filter(c=>!dead.has(c));
+    // halls we can already reach but haven't built are open ends too: build the one that gets us closest
+    let pr=null,pd=1e18;
+    for(const r of pending){const b=r.bbox,dx=Math.max(b[0]-tg.x,0,tg.x-b[2]),dy=Math.max(b[1]-tg.y,0,tg.y-b[3]),d=dx*dx+dy*dy;if(d<pd){pd=d;pr=r}}
+    if(pr&&(!best||pd<bd)){buildRoute(pr);tg.scouted=(tg.scouted||0)+1;continue}
+    if(!best)return null;
+    for(let i=0;i<10;i++)if(!grow(best.x,best.y))break;
+    buildPendingNear(best.x,best.y);
+    tg.scouted=(tg.scouted||0)+1;
+  }
+  return findExisting(tg);
+}
+// returns {f,da} (forward input and heading error to turn through) like the keyboard would, or null when finished
+function autoStep(){
+  const cx=Math.floor(P.x/2),cy=Math.floor(P.y/2);
+  if(auto==='to'&&arrived(autoTarget.key)){dmsg('Arrived: '+autoTarget.label);setAuto(null);return null}
+  if(path.length&&marks.size){ // a tile was marked in the way: plan again
+    const g=path[0];
+    if(marks.has(K(2*g.x+1,2*g.y+1)))path=[];
+    else{const o=DIRS.find(o=>cx+o[0]===g.x&&cy+o[1]===g.y);if(o&&edgeBlocked(cx,cy,o))path=[]}
+  }
+  if(!path.length){
+    if(auto==='home'){
+      if(cx===0&&cy===0){
+        if(Math.hypot(P.x-1.5,P.y-1.5)<.15){setAuto(null);return null}
+        path=[{x:0,y:0}];
+      }else{
+        path=bfs(cx,cy,(x,y)=>x===0&&y===0,false);
+        if(!path.length){setAuto(null);return null}
+      }
+    }else if(auto==='to'){
+      if(!autoTarget.dest){
+        autoTarget.dest=scout(autoTarget);
+        if(!autoTarget.dest){
+          if((autoTarget.scouted||0)<4000)return {f:0,da:0}; // still growing the maze towards it
+          path=planTo(cx,cy,autoTarget); // gave up scouting: wander towards it instead
+        }
+      }
+      if(autoTarget.dest){
+        path=bfs(cx,cy,(x,y)=>x===autoTarget.dest.x&&y===autoTarget.dest.y,false,80000);
+        if(!path.length){autoTarget.dest=null;path=planTo(cx,cy,autoTarget)}
+      }
+      if(!path.length){dmsg("Couldn't find a way there");setAuto(null);return null}
+    }else{
+      path=bfs(cx,cy,(x,y)=>!seen.has(K(x,y)),true);
+      if(!path.length)return {f:0,da:0};
+    }
+  }
+  const g=path[0],tx=2*g.x+1.5,ty=2*g.y+1.5;
+  if(Math.hypot(tx-P.x,ty-P.y)<.15){path.shift();return {f:0,da:0}}
+  let da=Math.atan2(ty-P.y,tx-P.x)-P.a;da=Math.atan2(Math.sin(da),Math.cos(da));
+  return {f:Math.abs(da)<.35?1:0,da};
+}
+
+function update(dt){
+  let f=0,t=0,s=0;
+  if(bigMap)mapKeys(dt); // with the map open the keys pan it, but the auto walker keeps going
+  else{
+    f=(keys.ArrowUp||keys.KeyW?1:0)-(keys.ArrowDown||keys.KeyS?1:0);
+    t=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
+    s=(keys.KeyE?1:0)-(keys.KeyQ?1:0);
+  }
+  const run=!bigMap&&(keys.ShiftLeft||keys.ShiftRight||keys.Sprint);
+  const spd=run||auto?RUN:3;                              // tiles per second (the run speed setting drives every auto walk too)
+  const turnRate=2.2*Math.max(1,spd/3)*(auto?1.6:1);      // turning keeps up with speed
+  const c0=Math.cos(P.a),n0=Math.sin(P.a);
+  if(auto){const a=autoStep();if(a){f=a.f;const mt=turnRate*dt;P.a+=Math.max(-mt,Math.min(mt,a.da))}}
+  else P.a+=t*turnRate*dt;
+  const c=Math.cos(P.a),n=Math.sin(P.a),v=spd*dt;
+  const ox=P.x,oy=P.y;
+  move(P.x+(c*f-n*s)*v,P.y+(n*f+c*s)*v);
+  if(auto&&f>0){stuck=Math.hypot(P.x-ox,P.y-oy)<v*.3?stuck+dt:0;if(stuck>1){stuck=0;path=[]}}else stuck=0;
+  stepAcc+=Math.hypot(P.x-ox,P.y-oy);
+  const stride=run?1.1:.8;
+  if(stepAcc>=stride){stepAcc-=stride;foot=!foot;step(regionAt(Math.floor(P.x),Math.floor(P.y)).step,foot,run)}
+  const pcx=Math.floor(P.x/2),pcy=Math.floor(P.y/2);
+  buildPendingNear(pcx,pcy);
+  for(let i=0;i<8&&grow(pcx,pcy););
+  const kk=K(pcx,pcy);
+  if(cells.has(kk)&&!seen.has(kk)){seen.add(kk);seenList.push({x:pcx,y:pcy})}
+}
+/* ---------- fog ---------- */
+// fog blends towards a colour: amount = density * distance / (biome fog distance * distance setting), capped at 90% (up to 100% when dense)
+const FOG={dist:1,dens:1};
+let FR=0,FG=0,FB=0;
+function setFogColor(hex){const n=parseInt(hex.slice(1),16);FR=(n>>16)&255;FG=(n>>8)&255;FB=n&255}
+setFogColor('#000000');
+const fogA=(d,fog)=>{const a=d/(fog*FOG.dist)*FOG.dens,cap=FOG.dens>1?Math.min(1,.9+.1*(FOG.dens-1)):.9;return ((a<0?0:a>cap?cap:a)*256)|0};
+// light l (0..256) on colour c, then fog amount A (0..256)
+const fg=(c,l,A)=>{const k=256-A;
+  return (255<<24)|((((((c>>16)&255)*l>>8)*k+FB*A)>>8)<<16)|((((((c>>8)&255)*l>>8)*k+FG*A)>>8)<<8)|(((((c&255)*l>>8)*k+FR*A)>>8));};
+// blend colour c towards colour a by t (0..256); used to smooth distant texture detail so it doesn't shimmer
+const mixc=(c,a,t)=>{const s=256-t;return (255<<24)|(((((c>>16)&255)*s+((a>>16)&255)*t)>>8)<<16)|(((((c>>8)&255)*s+((a>>8)&255)*t)>>8)<<8)|((((c&255)*s+(a&255)*t)>>8))};
+const blurT=d=>d<3?0:Math.min(256,((d-3)*22)|0);
+
+/* ---------- renderer ---------- */
+const emFrame=new Map(); // per frame: which neighbours of a floor tile are walls (for grass along hedges)
+function edgeMask(tx,ty){
+  const k=K(tx,ty);let m=emFrame.get(k);
+  if(m===undefined){m=(wall(tx,ty-1)?1:0)|(wall(tx+1,ty)?2:0)|(wall(tx,ty+1)?4:0)|(wall(tx-1,ty)?8:0);emFrame.set(k,m)}
+  return m;
+}
+// draw a vertical wall span for column x. yTop/yBot are the unclipped screen heights of the span at distance d; ctop is the first row still visible
+function drawWall(x,yTop,yBot,ctop,tex,tx,d,light,B,avg,cap){
+  const ys=Math.max(ctop,Math.ceil(yTop-.5)),ye=Math.min(H-1,Math.ceil(yBot-.5)-1);
+  if(ye<ys)return;
+  const sc=H/d,st=T/sc,A=fogA(d,B.fog),tb=blurT(d);
+  let tp=(ys+.5-HF)*st+T*.5;
+  for(let y=ys;y<=ye;y++){
+    let row;
+    if(cap){ // a column of height cap: one base at the floor, one capital at the top, a fluted shaft between (texture rows 6..57 repeat)
+      const z=.5+(HF-(y+.5))/sc;
+      row=z<.16?59+Math.min(4,(z/.16*5)|0):z>cap-.2?Math.min(4,((cap-z)/.2*5)|0):6+(((z*T)|0)%52);
+    }else row=Math.floor(tp)&63;
+    let c=tex[(row<<6)+tx];
+    if(tb)c=mixc(c,avg,tb);
+    buf[y*W+x]=fg(c,light,A);tp+=st;
+  }
+}
+// door frames: thin planes through the middle of a doorway tile, drawn over the wall behind them
+const frD=new Float64Array(8),frUu=new Float64Array(8),frC=new Int32Array(8),frX=new Int32Array(8),frY=new Int32Array(8);
+let frU=0;
+function frameHit(mx,my,rx,ry){
+  let d;
+  if(my&1){d=(mx+.5-P.x)/rx;if(d<.02)return -1;const yy=P.y+d*ry;if(yy<my||yy>=my+1)return -1;frU=yy-my}
+  else{d=(my+.5-P.y)/ry;if(d<.02)return -1;const xx=P.x+d*rx;if(xx<mx||xx>=mx+1)return -1;frU=xx-mx}
+  return d;
+}
+function render(){
+  const dx=Math.cos(P.a),dy=Math.sin(P.a),L=.8,plx=-dy*L,ply=dx*L;
+  const x0=dx-plx,y0=dy-ply,rdx=2*plx/W,rdy=2*ply/W;
+  emFrame.clear();
+  // floor: every row from the horizon down, sampled at the row's centre so no row is left unpainted
+  for(let y=HF;y<H;y++){
+    const rd=HF/(y+.5-HF),sx=rd*rdx,sy=rd*rdy,tb=blurT(rd),a=y*W;
+    let fx=P.x+rd*x0,fy=P.y+rd*y0,lcx=1e9,lcy=0,ci=null;
+    for(let x=0;x<W;x++){
+      const cx=Math.floor(fx*.5),cy=Math.floor(fy*.5);
+      if(cx!==lcx||cy!==lcy){lcx=cx;lcy=cy;ci=cellInfo(cx,cy)}
+      let B=ci.host;const rm=ci.rm;
+      if(rm&&fx>=rm.wx0&&fx<rm.wx1&&fy>=rm.wy0&&fy<rm.wy1)B=rm.biome;
+      const i=((((fy+1e5)*48)|0)%FT)*FT+((((fx+1e5)*48)|0)%FT);
+      let c=B.floor[i];
+      if(B.grassEdge&&rd<14){
+        const tx=Math.floor(fx),ty=Math.floor(fy),m=edgeMask(tx,ty);
+        if(m){
+          const u=fx-tx,v=fy-ty;let dd=9;
+          if(m&1)dd=Math.min(dd,v);if(m&2)dd=Math.min(dd,1-u);if(m&4)dd=Math.min(dd,1-v);if(m&8)dd=Math.min(dd,u);
+          if(dd<.09+.13*noise((fx*30)|0,(fy*30)|0,92))c=grassFloor[i];
+        }
+      }
+      if(tb)c=mixc(c,B.fa,tb);
+      buf[a+x]=fg(c,256,fogA(rd,B.fog));
+      fx+=sx;fy+=sy;
+    }
+  }
+  // ceiling: normally 1 unit up, but raised ceilings (padded cells, marble halls) are hit further away
+  for(let y=0;y<HF;y++){
+    const dd=HF-(y+.5),rd1=HF/dd,a=y*W;
+    let lcx=1e9,lcy=0,ci=null;
+    for(let x=0;x<W;x++){
+      const rxx=x0+x*rdx,ryy=y0+x*rdy;
+      let rd=rd1,fx=P.x+rd*rxx,fy=P.y+rd*ryy;
+      const cx=Math.floor(fx*.5),cy=Math.floor(fy*.5);
+      if(cx!==lcx||cy!==lcy){lcx=cx;lcy=cy;ci=cellInfo(cx,cy)}
+      let B=ci.host;const rm=ci.rm;
+      if(rm&&rm.h>1&&fx>=rm.wx0&&fx<rm.wx1&&fy>=rm.wy0&&fy<rm.wy1){rd=(rm.h-.5)*H/dd;fx=P.x+rd*rxx;fy=P.y+rd*ryy;B=rm.biome}
+      const i=((((fy+1e5)*48)|0)%FT)*FT+((((fx+1e5)*48)|0)%FT);
+      let c=B.ceil[i];
+      const tb=blurT(rd);if(tb)c=mixc(c,B.ca,tb);
+      buf[a+x]=fg(c,256,fogA(rd,B.fog));
+    }
+  }
+  // walls, column by column. Each tile has a ceiling height; where it changes along the ray we draw the wall above a doorway (going down)
+  // or clip what's visible (going up), so tall rooms look right from outside and inside.
+  for(let x=0;x<W;x++){
+    const cxr=2*x/W-1;let rx=dx+plx*cxr,ry=dy+ply*cxr;
+    if(!rx)rx=1e-9;if(!ry)ry=1e-9;
+    let mx=Math.floor(P.x),my=Math.floor(P.y);
+    const ddx=Math.abs(1/rx),ddy=Math.abs(1/ry),stx=rx<0?-1:1,sty=ry<0?-1:1;
+    let sdx=(rx<0?P.x-mx:mx+1-P.x)*ddx,sdy=(ry<0?P.y-my:my+1-P.y)*ddy,side=0,g=0,ctop=0,nf=0;
+    let ph=tileH(mx,my);
+    if(isFrame(mx,my)){const d=frameHit(mx,my,rx,ry);if(d>0){frD[0]=d;frUu[0]=frU;frC[0]=0;frX[0]=mx;frY[0]=my;nf=1}}
+    while(g++<64){
+      if(sdx<sdy){sdx+=ddx;mx+=stx;side=0}else{sdy+=ddy;my+=sty;side=1}
+      if(wall(mx,my))break;
+      const h=tileH(mx,my);
+      if(h!==ph){
+        const dp=side?sdy-ddy:sdx-ddx,sc=H/dp,ytp=HF-(ph-.5)*sc,ytl=HF-(h-.5)*sc;
+        if(h<ph){
+          const B=regionAt(side?mx:mx-stx,side?my-sty:my);
+          let wx=side?P.x+dp*rx:P.y+dp*ry;wx-=Math.floor(wx);
+          let tx=(wx*T)|0;if((!side&&rx>0)||(side&&ry<0))tx=T-1-tx;
+          drawWall(x,ytp,ytl,ctop,B.wall,tx,dp,side?192:256,B,B.wa);
+          ctop=Math.max(ctop,Math.ceil(ytl-.5));
+        }else ctop=Math.max(ctop,Math.ceil(ytp-.5));
+        ph=h;
+      }
+      if(((mx^my)&1)&&nf<8&&isFrame(mx,my)){const d=frameHit(mx,my,rx,ry);if(d>0){frD[nf]=d;frUu[nf]=frU;frC[nf]=ctop;frX[nf]=mx;frY[nf]=my;nf++}}
+    }
+    const pd=Math.max(.05,side?sdy-ddy:sdx-ddx),sc=H/pd;
+    const B=regionAt(side?mx:mx-stx,side?my-sty:my);
+    let wx=side?P.x+pd*rx:P.y+pd*ry;wx-=Math.floor(wx);
+    let tx=(wx*T)|0;if((!side&&rx>0)||(side&&ry<0))tx=T-1-tx;
+    const col=B.pil&&!(mx&1)&&!(my&1);
+    drawWall(x,HF-(ph-.5)*sc,HF+.5*sc,ctop,col?B.pil:B.wall,tx,pd,side?192:256,B,col?B.pa:B.wa,col?ph:0);
+    for(let k=nf-1;k>=0;k--){
+      const d=frD[k];if(d>=pd)continue;
+      const s2=H/d,ys=Math.max(frC[k],Math.ceil(HF-.5*s2-.5)),ye=Math.min(H-1,Math.ceil(HF+.5*s2-.5)-1);
+      if(ye<ys)continue;
+      const fb=regionAt(frX[k],frY[k]),A=fogA(d,fb.fog),ft=Math.min(T-1,(frUu[k]*T)|0),st=T/s2;
+      let tp=(ys+.5-HF)*st+T*.5;
+      for(let y=ys;y<=ye;y++){const c=frameTex[((Math.floor(tp)&63)<<6)+ft];if(c)buf[y*W+x]=fg(c,side?192:256,A);tp+=st}
+    }
+  }
+  ctx.putImageData(img,0,0);
+}
+// 0 = not shown, 1 = explored, 2 = unexplored exit (drawn faded); matches the full map
+function tileSeen(tx,ty,all){
+  const ox=tx&1,oy=ty&1;
+  if(wall(tx,ty))return 0;
+  if(all)return 1; // debug: show everything that exists
+  if(!ox&&!oy){ // open pillar inside a big room: seen like a doorway, judged by the four cells around it
+    const cx=(tx>>1)-1,cy=(ty>>1)-1;let n=0;
+    for(let i=0;i<4;i++)if(seen.has(K(cx+(i&1),cy+(i>>1))))n++;
+    return n===4?1:n?2:0;
+  }
+  if(ox&&oy){
+    const cx=(tx-1)>>1,cy=(ty-1)>>1;
+    if(seen.has(K(cx,cy)))return 1;
+    for(const o of DIRS)if((cells.get(K(cx,cy))&o[2])&&seen.has(K(cx+o[0],cy+o[1])))return 2;
+    return 0;
+  }
+  let a,b;
+  if(oy){a=K((tx>>1)-1,(ty-1)>>1);b=K(tx>>1,(ty-1)>>1)}else{a=K((tx-1)>>1,(ty>>1)-1);b=K((tx-1)>>1,ty>>1)}
+  const s=(seen.has(a)?1:0)+(seen.has(b)?1:0);
+  return s===2?1:s===1?2:0;
+}
+let revealAll=false; // debug toggle: the full map shows every generated tile, not just the ones you have seen
+const bmi=document.getElementById('bmi'),bcx=document.getElementById('bcx'),bcy=document.getElementById('bcy'),rcEl=document.getElementById('rc');
+const setTxt=(el,v)=>{v=''+v;if(el.textContent!==v)el.textContent=v};
+function drawMap(){
+  const cx=Math.floor(P.x/2)||0,cy=-Math.floor(P.y/2)||0;
+  setTxt(coX,cx);setTxt(coY,cy);setTxt(bcx,cx);setTxt(bcy,cy);setTxt(rcEl,seenList.length);
+  mini.style.display=showMap&&!bigMap?'block':'none';
+  bmi.style.display=bigMap?'flex':'none';
+  drawBig();if(!showMap||bigMap)return;
+  const px=Math.floor(P.x),py=Math.floor(P.y);
+  mx2.fillStyle='#1b150d';mx2.fillRect(0,0,21,21);
+  for(let j=0;j<21;j++)for(let i=0;i<21;i++){
+    const tx=px-10+i,ty=py-10+j,s=tileSeen(tx,ty);
+    if(s){const mk=marks.has(K(tx,ty));mx2.globalAlpha=s>1&&!mk?.45:1;mx2.fillStyle=mk?'#ff2d2d':tileCol(tx,ty);mx2.fillRect(i,j,1,1)}
+  }
+  mx2.globalAlpha=1;
+  mx2.fillStyle='#14110c';mx2.fillRect(9,9,3,3);mx2.fillStyle='#ffffff';mx2.fillRect(10,10,1,1);
+}
+
+const bm=document.getElementById('bm'),bx=bm.getContext('2d');
+const mt=document.getElementById('mt'),view={fit:true,vx:0,vy:0,t:10},ptr=new Map();
+let pinch=0,moved=0;
+function zoomAt(px,py,f){
+  const w=bm.clientWidth,h=bm.clientHeight,t=view.t,nt=Math.max(3,Math.min(90,t*f));
+  const wx=(px-w/2)/t+view.vx,wy=(py-h/2)/t+view.vy;
+  view.t=nt;view.vx=wx-(px-w/2)/nt;view.vy=wy-(py-h/2)/nt;view.fit=false;
+}
+const zoomBy=f=>zoomAt(bm.clientWidth/2,bm.clientHeight/2,f);
+function markAt(cx,cy){
+  const r=bm.getBoundingClientRect(),w=bm.clientWidth,h=bm.clientHeight;
+  const tx=Math.floor((cx-r.left-w/2)/view.t+view.vx),ty=Math.floor((cy-r.top-h/2)/view.t+view.vy);
+  if(!tileSeen(tx,ty,revealAll))return;
+  const k=K(tx,ty);
+  if(marks.has(k))marks.delete(k);else marks.set(k,[tx,ty]);
+}
+function mapKeys(dt){
+  const dx=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0),dy=(keys.ArrowDown||keys.KeyS?1:0)-(keys.ArrowUp||keys.KeyW?1:0);
+  if(dx||dy){view.fit=false;view.vx+=dx*500*dt/view.t;view.vy+=dy*500*dt/view.t}
+}
+bm.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const r=bm.getBoundingClientRect(),d=e.deltaMode===1?e.deltaY*30:e.deltaY;
+  zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(-d*.0015));
+},{passive:false});
+bm.addEventListener('pointerdown',e=>{
+  bm.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptr.size===1)moved=0;
+  if(ptr.size===2){const [a,b]=[...ptr.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y);moved=99}
+});
+bm.addEventListener('pointermove',e=>{
+  const p=ptr.get(e.pointerId);if(!p)return;
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;
+  if(ptr.size===1){
+    moved+=Math.abs(dx)+Math.abs(dy);
+    if(moved>6){view.vx-=dx/view.t;view.vy-=dy/view.t;view.fit=false}
+    p.x=e.clientX;p.y=e.clientY;
+  }else if(ptr.size===2){
+    const o=[...ptr.entries()].find(q=>q[0]!==e.pointerId)[1];
+    p.x=e.clientX;p.y=e.clientY;
+    const d=Math.hypot(p.x-o.x,p.y-o.y),r=bm.getBoundingClientRect();
+    if(pinch)zoomAt((p.x+o.x)/2-r.left,(p.y+o.y)/2-r.top,d/pinch);
+    pinch=d;moved=99;
+  }
+});
+const endPtr=e=>{
+  if(!ptr.has(e.pointerId))return;
+  const tap=ptr.size===1&&moved<=6&&e.type==='pointerup';
+  ptr.delete(e.pointerId);if(ptr.size<2)pinch=0;
+  if(tap)markAt(e.clientX,e.clientY);
+};
+bm.addEventListener('pointerup',endPtr);bm.addEventListener('pointercancel',endPtr);
+mt.addEventListener('click',e=>{
+  const a=e.target.dataset.a;if(!a)return;e.target.blur();
+  if(a==='in')zoomBy(1.4);else if(a==='out')zoomBy(1/1.4);
+  else if(a==='fit')view.fit=true;
+  else if(a==='me'){view.fit=false;view.vx=P.x;view.vy=P.y}
+  else bigMap=false;
+});
+document.getElementById('mb').addEventListener('click',()=>{bigMap=!bigMap});
+const unK=k=>{let y=k%100003;if(y>50001)y-=100003;else if(y<-50001)y+=100003;return {x:(k-y)/100003,y}};
+// the map tiles are drawn to an off-screen layer that is only redrawn when something changes; each frame just blits it and draws the player
+const layer=document.createElement('canvas');let layerKey='',bbKey='',bbList=[],bbox=[0,0,0,0];
+function drawBig(){
+  bm.style.display=bigMap?'block':'none';mt.style.display=bigMap?'flex':'none';if(!bigMap)return;
+  const w=bm.clientWidth,h=bm.clientHeight,all=revealAll;
+  if(bm.width!==w||bm.height!==h){bm.width=w;bm.height=h}
+  const k0=w+','+h+','+all+','+(all?cells.size:seenList.length);
+  if(k0!==bbKey){
+    bbKey=k0;bbList=all?[...cells.keys()].map(unK):seenList.slice();
+    let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+    for(const c of bbList){x0=Math.min(x0,c.x);x1=Math.max(x1,c.x);y0=Math.min(y0,c.y);y1=Math.max(y1,c.y)}
+    bbox=[x0,y0,x1,y1];
+  }
+  if(view.fit){
+    const [x0,y0,x1,y1]=bbox,tw=2*(x1-x0)+5,th=2*(y1-y0)+5;
+    view.t=Math.max(all?1:3,Math.min(28,(w-60)/tw,(h-60)/th));
+    view.vx=2*x0-1+tw/2;view.vy=2*y0-1+th/2;
+  }
+  const t=view.t,vx=view.vx,vy=view.vy,lk=k0+','+marks.size+','+t+','+vx+','+vy;
+  if(lk!==layerKey){
+    layerKey=lk;layer.width=w;layer.height=h;
+    const lx=layer.getContext('2d');
+    lx.fillStyle='#1b150d';lx.fillRect(0,0,w,h);
+    const gx=tx=>Math.floor((tx-vx)*t+w/2),gy=ty=>Math.floor((ty-vy)*t+h/2);
+    const rect=(tx,ty,dim,col)=>{
+      const X=gx(tx),Y=gy(ty),X2=gx(tx+1),Y2=gy(ty+1);
+      if(X2<0||Y2<0||X>w||Y>h)return;
+      lx.globalAlpha=dim?.45:1;lx.fillStyle=col||tileCol(tx,ty);
+      lx.fillRect(X,Y,Math.max(1,X2-X),Math.max(1,Y2-Y));
+    };
+    for(const c of bbList){
+      const rx=2*c.x+1,ry=2*c.y+1,b=cells.get(K(c.x,c.y));
+      rect(rx,ry,0);
+      if(roomSet.has(K(c.x,c.y)))for(let i=0;i<4;i++){const qx=rx+(i&1?1:-1),qy=ry+(i&2?1:-1),s=tileSeen(qx,qy,all);if(s)rect(qx,qy,s>1)}
+      for(const o of DIRS)if(b&o[2]){
+        const sn=all||seen.has(K(c.x+o[0],c.y+o[1]));
+        rect(rx+o[0],ry+o[1],!sn);
+        if(!sn)rect(rx+2*o[0],ry+2*o[1],1);
+      }
+    }
+    for(const m of marks.values())rect(m[0],m[1],0,'#ff2d2d');
+    lx.globalAlpha=1;
+  }
+  bx.drawImage(layer,0,0);
+  const sx=(P.x-vx)*t+w/2,sy=(P.y-vy)*t+h/2,r=Math.max(3,t*.3);
+  bx.fillStyle='#14110c';bx.beginPath();bx.arc(sx,sy,r+2,0,7);bx.fill();
+  bx.fillStyle=bx.strokeStyle='#ffffff';bx.lineWidth=2;
+  bx.beginPath();bx.arc(sx,sy,r,0,7);bx.fill();
+  bx.beginPath();bx.moveTo(sx,sy);bx.lineTo(sx+Math.cos(P.a)*r*2.2,sy+Math.sin(P.a)*r*2.2);bx.stroke();
+}
+
+/* ---------- menus ---------- */
+const stage=document.getElementById('stage'),pm=document.getElementById('pm'),pdb=document.getElementById('pd');
+const panelOpen=()=>pm.classList.contains('open')||pdb.classList.contains('open');
+function openPanel(w){
+  pm.classList.toggle('open',w==='menu');pdb.classList.toggle('open',w==='debug');
+  stage.classList.toggle('pnl',!!w);
+}
+document.getElementById('menub').addEventListener('click',()=>openPanel('menu'));
+document.getElementById('pmx').addEventListener('click',()=>openPanel(null));
+document.getElementById('pdx').addEventListener('click',()=>openPanel(null));
+document.getElementById('dbb').addEventListener('click',()=>{dmsg('');openPanel('debug')});
+document.getElementById('dback').addEventListener('click',()=>openPanel('menu'));
+// reset keeps its confirmation: the first click asks, a second click within 3 seconds resets
+const rb=document.getElementById('rb');let rt=0;
+rb.addEventListener('click',()=>{
+  rb.blur();
+  if(!rt){rb.textContent='Click again to reset';rt=setTimeout(()=>{rt=0;rb.textContent='Reset maze'},3000);return}
+  clearTimeout(rt);rt=0;rb.textContent='Reset maze';reset();setAuto(null);bigMap=false;view.fit=true;openPanel(null);
+});
+const vol=document.getElementById('vol');
+vol.addEventListener('input',()=>{volume=vol.value/100;if(MG)MG.gain.value=volume});
+// debug: walk to the nearest ...
+const WALK=[['brick','Red brick courtyard'],['red','Red halls'],['blue','Blue halls'],['green','Green halls'],['hedge','Hedge maze'],['corn','Corn maze'],['marble','Marble hall'],['padded','Padded cell'],['static','Static corridor']];
+const dws=document.getElementById('dws');
+for(const [key,label] of WALK){
+  const b=document.createElement('button');b.textContent=label;
+  b.addEventListener('click',()=>{
+    const cx=Math.floor(P.x/2),cy=Math.floor(P.y/2);
+    if(arrived(key)){dmsg('You are already in the '+label.toLowerCase());return}
+    const tg=findNearest(key,cx,cy);
+    if(!tg){dmsg('No '+label.toLowerCase()+' found nearby');return}
+    dmsg('');openPanel(null);setAuto('to',{key,label,x:tg.x,y:tg.y});updateAutoUI();
+  });
+  dws.appendChild(b);
+}
+const toggleSub=(btn,sub,label)=>btn.addEventListener('click',()=>{const o=sub.classList.toggle('open');btn.innerHTML=label+(o?' &#9662;':' &#9656;')});
+toggleSub(document.getElementById('dw'),dws,'Walk to');
+toggleSub(document.getElementById('df'),document.getElementById('dfs'),'Fog');
+// debug: fog and run speed
+const fd=document.getElementById('fd'),fn=document.getElementById('fn'),fc=document.getElementById('fc');
+const showFog=()=>{document.getElementById('fdv').textContent=(+fd.value).toFixed(2)+'\u00d7';document.getElementById('fnv').textContent=(+fn.value).toFixed(2)};
+fd.addEventListener('input',()=>{FOG.dist=+fd.value;showFog()});
+fn.addEventListener('input',()=>{FOG.dens=+fn.value;showFog()});
+fc.addEventListener('input',()=>setFogColor(fc.value));
+document.getElementById('fr').addEventListener('click',()=>{fd.value=1;fn.value=1;fc.value='#000000';FOG.dist=1;FOG.dens=1;setFogColor('#000000');showFog()});
+document.getElementById('revall').addEventListener('change',e=>{revealAll=e.target.checked;view.fit=true});
+// the eye: hides the whole interface (including itself) and brings it back
+document.getElementById('eye').addEventListener('click',e=>{e.currentTarget.blur();stage.classList.toggle('uih')});
+const rs=document.getElementById('rs');
+rs.addEventListener('input',()=>{RUN=+rs.value;document.getElementById('rsv').textContent=(+rs.value).toFixed(1)});
+
+let last=performance.now();
+function loop(t){
+  const dt=Math.min(.05,(t-last)/1000);last=t;
+  update(dt);fuzz(t);render();drawMap();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
