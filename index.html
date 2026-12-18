@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Endless Maze (Copy)</title>
-<meta name="claude:search" content="A first-person 3D maze game in the style of the old Windows 3D Maze screensaver. The maze generates itself endlessly as you walk, so there is no exit. Play with the keyboard or on-screen buttons; a small map shows where you have been. The world is built from structures joined by long one-cell-wide halls: marble rooms with columns, padded-cell rooms from 3x3 to 13x13 with raised cubic ceilings, and round crop-circle corn mazes with rotational symmetry, all at least 100 tiles apart. Red halls run east-west from the marble rooms, green halls run north-south from the padded cells, blue halls join them in any direction, and rare static halls of TV static appear far from the start. Crop circles boxed in by halls get a brick inner edge and a hedge maze. A menu has volume and reset, a debug menu has walk-to, fog, run speed and a whole-map toggle, and an auto walker can explore, walk home or head to the nearest biome.">
+<meta name="claude:search" content="A first-person 3D maze game in the style of the old Windows 3D Maze screensaver that generates itself endlessly. You walk with the keyboard or on-screen buttons past a small map, through hedge mazes under glow-in-the-dark stars, brick walls, pink, pistachio and periwinkle hallways, Vapor and Sanity rooms and crop circles. A menu has volume, auto walk and debug tools.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -58,6 +58,10 @@ button,input,select{font:inherit}
 .stage.uih .eye{opacity:0}
 .panel label.chk{flex-direction:row;align-items:center;gap:8px;cursor:pointer}
 .panel label.chk input{width:18px;height:18px;accent-color:#e8dcc0;margin:0}
+.panel .row2{display:none;gap:6px}
+.panel .row2.show{display:flex}
+.panel .row2 button{flex:1}
+.panel button.on{background:#e8dcc0;color:#2b241a}
 .panel .msg{font-size:13px;color:#e8c9a0;min-height:1.2em}
 p{margin:0;color:var(--dim);text-align:center;font-size:14px}
 </style>
@@ -70,14 +74,14 @@ p{margin:0;color:var(--dim);text-align:center;font-size:14px}
 <div class="bmi ui" id="bmi"><div class="cb"><span id="bcx">0</span><span id="bcy">0</span></div><div class="cb"><span id="rc">1</span></div></div>
 <div class="lt ui" id="lt">
 <button id="menub">Menu</button>
-<button id="ab">Auto walk</button>
-<div class="row2" id="ab2"><button id="abe">Explore</button><button id="abo">Origin</button></div>
 <button class="mapbtn" id="mb">Map</button>
 </div>
 <div class="panel ui" id="pm">
 <h3>Menu <button class="x" id="pmx" aria-label="Close menu">&times;</button></h3>
-<button id="rb">Reset maze</button>
 <label>Volume <input type="range" id="vol" min="0" max="100" value="70"></label>
+<button id="ab">Auto walk</button>
+<div class="row2" id="ab2"><button id="abe">Explore</button><button id="abo">Origin</button></div>
+<button id="rb">Reset maze</button>
 <button id="dbb">Debug &#9656;</button>
 </div>
 <div class="panel ui" id="pd">
@@ -100,7 +104,7 @@ p{margin:0;color:var(--dim);text-align:center;font-size:14px}
 <div class="pad ui"><div><button data-k="ArrowLeft">&#9664;</button><button data-k="ArrowRight">&#9654;</button></div><div><button data-k="Sprint">&#187;</button><button data-k="ArrowUp">&#9650;</button><button data-k="ArrowDown">&#9660;</button></div></div>
 <button class="eye" id="eye" aria-label="Hide or show the interface" title="Hide / show the interface"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
 </div>
-<p>Arrow keys or WASD to walk, hold Shift to sprint, Q and E to sidestep, N for the minimap, M for the full map (drag to pan, scroll to zoom, click a tile to mark it). Auto walk can explore, head back to the origin, or, from the debug menu, walk to the nearest biome; any movement key takes control back. The maze never ends.</p>
+<p>Arrow keys or WASD to walk, hold Shift to sprint, Q and E to sidestep, N for the minimap, M for the full map (drag to pan, scroll to zoom, click a tile to mark it). Auto walk, in the menu, can explore, head back to the origin, or, from the debug menu, walk to the nearest biome; any movement key takes control back. The maze never ends.</p>
 <script>
 const W=320,H=200,T=64,HF=H/2,cv=document.getElementById('c'),ctx=cv.getContext('2d');
 cv.width=W;cv.height=H;
@@ -117,7 +121,7 @@ function mk(fn){const t=new Uint32Array(T*T);for(let y=0;y<T;y++)for(let x=0;x<T
 function blocks(bw,bh,base,mortar,seed){return mk((x,y)=>{
   const row=Math.floor(y/bh),off=(row&1)*(bw>>1),bx=(x+off)%bw,by=y%bh,col=Math.floor((x+off)/bw);
   if(by<2||bx<2)return rgb(mortar[0],mortar[1],mortar[2]);
-  const k=.72+.5*noise(col,row,seed)+(noise(x,y,seed+5)-.5)*.18;
+  const k=.72+.5*noise(col%(T/bw),row,seed)+(noise(x,y,seed+5)-.5)*.18;
   return rgb(base[0]*k,base[1]*k,base[2]*k)})}
 const FT=96; // floor and ceiling textures cover 2 world units
 function mkF(fn){const t=new Uint32Array(FT*FT);for(let y=0;y<FT;y++)for(let x=0;x<FT;x++)t[y*FT+x]=fn(x,y);return t}
@@ -137,17 +141,12 @@ function vnoiseS(x,y,c,seed,size){
 
 // astro-turf floor: ONE-unit tiles (48px) of synthetic grass with streaky blades and thin seams
 const turf=mkF((x,y)=>{
-  const tx=(x/48)|0,ty=(y/48)|0,edge=x%48===0||y%48===0;
+  const tx=(x/48)|0,ty=(y/48)|0;
   const k=(.9+.2*noise(tx,ty,51))*(.72+.5*noise(x,y>>1,52)*(.6+.4*noise(x>>1,y,53)));
-  return edge?rgb(34*k,78*k,30*k):rgb(70*k,152*k,54*k);
+  return rgb(70*k,152*k,54*k);
 });
-// painted sky ceiling: soft clouds on blue, wrapping every 2 units, with faint tile joints every unit
-const skyCeil=mkF((x,y)=>{
-  if(x%48===0||y%48===0)return rgb(62,96,146);
-  const cv2=vnoiseS(x,y,32,41,FT)*.65+vnoiseS(x,y,16,42,FT)*.35,cloud=Math.max(0,Math.min(1,(cv2-.48)*3.2)),tint=vnoiseS(x,y,48,43,FT);
-  const r=70+50*tint,g=140+45*tint,b=225+15*tint;
-  return rgb(r+(250-r)*cloud,g+(250-g)*cloud,b+(252-b)*cloud);
-});
+// plain sky
+const skyCeil=mkF(()=>rgb(104,170,232));
 
 // quilted padded-cell panels: ps = panel size in px; each panel is puffy with a stitched seam and a tufted button
 function quilt(ps,base,seam,seed){return (x,y)=>{
@@ -199,15 +198,18 @@ const gravel=mkF((x,y)=>{
 });
 // tufts of grass that creep onto the gravel where it meets a hedge
 const grassFloor=mkF((x,y)=>{const k=(.85+.3*noise(x,y>>1,94))*(.8+.4*noise(x>>1,y>>2,95));return rgb(66*k,146*k,52*k)});
-// corn maze: tall stalks with long leaves, a few dry golden ones, tassels along the top
-const cornWall=mk((x,y)=>{
-  const s=noise(x>>2,0,71),leaf=noise(x>>1,(y+x)>>2,72),b=noise(x,y,73);
-  const k=.74+.32*s+.22*leaf+.1*b,g=(x&3)===0?.84:1;
-  if(y<7&&noise(x,y,74)>.45-y*.04)return rgb(214*k*.9,178*k*.9,84*k*.9);
-  return s>.7?rgb(176*k*g,160*k*g,66*k*g):rgb(98*k*g,146*k*g,54*k*g);
-});
-const cornFloor=mkF((x,y)=>{const row=(y%24)<3?.78:1,a=noise(x,y,75),b=noise(x>>2,y>>2,76);const k=row*(.78+.25*a+.2*b);return rgb(128*k,92*k,56*k)});
-
+// crop circle: standing wheat for walls, flattened straw underfoot
+function strokes(size,base,draw,seed){const t=new Uint32Array(size*size),r=rngFor(seed,size,5);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++)t[y*size+x]=base(x,y);
+  draw(r,(x,y,c)=>{t[((y|0)%size+size)%size*size+((x|0)%size+size)%size]=c});return t}
+const cornWall=strokes(T,(x,y)=>{const k=1.05-y/T*.45+.12*noise(x,y>>2,73);return rgb(164*k,124*k,52*k)},(r,px)=>{
+  for(let i=0;i<46;i++){const x=r()*T,top=3+r()*26,lean=(r()-.5)*.22,k=.8+r()*.35;
+    for(let y=top+9;y<T;y++){const sx=x+(y-top)*lean;px(sx,y,rgb(214*k,174*k,78*k));px(sx+1,y,rgb(150*k,112*k,44*k))}
+    for(let j=0;j<11;j++){const y=top+j,sd=j&2?1:-1;for(let w=0;w<3;w++){px(x+sd*w,y-w,rgb(244*k,204*k,96*k));px(x+sd*w,y-w+1,rgb(184*k,134*k,48*k))}}
+    for(let j=1;j<5;j++)px(x,top-j,rgb(250,224,140))}},73);
+const cornFloor=strokes(FT,(x,y)=>{const k=.85+.25*noise(x>>1,y>>1,75);return rgb(150*k,118*k,60*k)},(r,px)=>{
+  for(let i=0;i<900;i++){let x=r()*FT,y=r()*FT,a=Math.sin(x/FT*6.283)*1.3+Math.cos(y/FT*6.283)*1.3+(r()-.5)*.25;const k=.75+r()*.45;
+    for(let j=0;j<15;j++){px(x,y,rgb(226*k,190*k,100*k));px(x,y+1,rgb(132*k,100*k,46*k));x+=Math.cos(a);y+=Math.sin(a)}}},76);
 // marble: white stone with grey-blue veins (periodic so it tiles)
 const mv=(x,y,size,seed)=>{
   const wv=vnoiseS(x,y,size/4,seed,size)*2-1,ph=(x+2*y)/size*Math.PI*4;
@@ -226,11 +228,25 @@ const marblePil=mk((x,y)=>{
 // door frame: wooden posts and lintel, everything else transparent (0)
 const frameTex=(()=>{const t=new Uint32Array(T*T);
   for(let y=0;y<T;y++)for(let x=0;x<T;x++){
-    const post=x<6||x>=58,lint=y<11;
+    const e=Math.min(x,T-1-x),post=e<6,lint=y<11;
     if(!(post||lint))continue;
-    const k=.8+.35*noise(x>>1,y>>2,77)+((((x===5||x===58)&&y>=11)||(y===10&&x>=6&&x<58))?-.35:0);
+    const top=lint&&(!post||y<e*11/6),joint=post&&lint&&Math.abs(y-e*11/6)<1.3;
+    const k=.8+.35*(top?noise(x>>2,y>>1,77):noise(x>>1,y>>2,77))-((!top&&e===5)||(top&&y===10)?.35:0)-(joint?.45:0);
     t[y*T+x]=rgb(112*k,74*k,42*k);
   }return t})();
+
+let archCache=null; // built on first use, from the Vapor wall tiles
+function archTex(){return archCache||(archCache=mk((x,y)=>{
+  const d=y<34?Math.hypot(x-31.5,y-34):Math.abs(x-31.5);
+  if(d<23)return 0;
+  const c=marbleWall[y*T+x],k=Math.abs(x-31.5)<5&&y<14?1.08:d<26?.72:1;
+  return rgb((c&255)*k,((c>>8)&255)*k,((c>>16)&255)*k)}))}
+const padFrame=mk((x,y)=>{ // heavy riveted steel frame
+  const e=Math.min(x,T-1-x);
+  if(e>=8&&y>=12)return 0;
+  const rivet=(e>=3&&e<=4&&y%12>=5&&y%12<=6)||(y>=5&&y<=6&&x%12>=5&&x%12<=6),lip=(e===7&&y>=12)||(y===11&&e>=8);
+  const k=(e<8&&y<12&&Math.abs(y-e*1.5)<1.2?.5:rivet?1.35:lip?.55:1)*(.92+.14*noise(x,y>>2,88));
+  return rgb(122*k,128*k,134*k)});
 
 /* ---------- biomes ---------- */
 const hallFloor=floorT([238,238,234],[30,30,34],[150,150,152],0,15);
@@ -238,17 +254,30 @@ const hallCeil=dropCeil(16);
 // generation style: run = longest straight hallway, straight = chance to keep going straight, loop = chance to open a loop
 const HALLSTYLE={run:12,straight:.85,loop:.03,longOK:1};
 const mkHall=(key,wall,col)=>Object.assign({key,wall,floor:hallFloor,ceil:hallCeil,fog:15,step:1,col,indoor:true},HALLSTYLE);
-const BRICK={key:'brick',wall:blocks(32,16,[168,72,48],[150,140,124],1),floor:turf,ceil:skyCeil,fog:12,step:1,col:'#c0603f',indoor:false,run:6,straight:.5,loop:.04};
+const BRICK={key:'brick',wall:blocks(32,16,[168,72,48],[150,140,124],1),floor:turf,ceil:skyCeil,fog:7,step:1,col:'#c0603f',indoor:false,run:6,straight:.5,loop:.04};
 const RED=mkHall('red',paintedWall([238,160,156],71),'#ee9f9a');
 const BLUE=mkHall('blue',paintedWall([158,196,238],72),'#9ec4ee');
 const GREEN=mkHall('green',paintedWall([166,222,170],73),'#a6deaa');
-const HEDGE={key:'hedge',wall:hedgeWall,floor:gravel,ceil:skyCeil,fog:13,step:2,col:'#4f9a45',indoor:false,run:5,straight:.55,loop:.03,grassEdge:true};
-const CORN={key:'corn',wall:cornWall,floor:cornFloor,ceil:skyCeil,fog:12,step:3,col:'#d6b84a',indoor:false,run:4,straight:.35,loop:.08};
+const starCeil=(()=>{
+  const t=mkF((x,y)=>{const k=.9+.2*noise(x,y,101);return rgb(38*k,20*k,70*k)}),r=rngFor(5,9,103);
+  for(let i=0;i<16;i++){
+    const cx=(i%4)*24+4+r()*16,cy=(i>>2)*24+4+r()*16,R=3+r()*4,a0=r()*6.283;
+    for(let dy=-9;dy<=9;dy++)for(let dx=-9;dx<=9;dx++){
+      const d=Math.hypot(dx,dy),w=((Math.atan2(dy,dx)-a0)/1.2566%1+1)%1,edge=R*(.42+.58*Math.abs(1-2*w)**1.4);
+      const j=(((cy+dy)|0)+FT)%FT*FT+(((cx+dx)|0)+FT)%FT;
+      if(d<=edge)t[j]=d<edge*.5?rgb(232,255,206):rgb(186,240,150);
+      else if(d<edge+2&&(t[j]&255)<80)t[j]=rgb(58,48,88);
+    }
+  }
+  return t})();
+for(const t of [hedgeWall,gravel,grassFloor])for(let i=0;i<t.length;i++){const c=t[i];t[i]=rgb((c&255)*.22,((c>>8)&255)*.3,((c>>16)&255)*.48)}
+const HEDGE={fc:[9,7,26],key:'hedge',wall:hedgeWall,floor:gravel,ceil:starCeil,fog:7,step:2,col:'#4f9a45',indoor:false,run:5,straight:.45,loop:.02,longOK:1,grassEdge:true};
+const CORN={key:'corn',wall:cornWall,floor:cornFloor,ceil:skyCeil,fog:7,step:3,col:'#d6b84a',indoor:false,run:4,straight:.35,loop:.08};
 // padded cells and marble halls are rooms placed inside other biomes (see the world module), not areas of their own
-const PADDED={key:'padded',wall:padWall,floor:padFlat,ceil:padFlat,fog:34,step:3,col:'#e4dfd0',indoor:true};
-const MARBLE={key:'marble',wall:marbleWall,pil:marblePil,floor:hallFloor,ceil:marbleCeil,fog:44,step:0,col:'#f4f1ea',indoor:true};
+const PADDED={key:'padded',wall:padWall,floor:padFlat,ceil:padFlat,fog:16,step:3,col:'#e4dfd0',indoor:true};
+const MARBLE={key:'marble',wall:marbleWall,pil:marblePil,floor:hallFloor,ceil:marbleCeil,fog:14,step:0,col:'#f4f1ea',indoor:true};
 // rare biome: one long corridor of TV static. Its three textures are refilled with fresh noise about 16 times a second.
-const STATIC={key:'static',fog:26,step:2,run:9999,straight:1,loop:0,longOK:1,col:'#b4b4b4',indoor:true,wall:new Uint32Array(T*T),floor:new Uint32Array(FT*FT),ceil:new Uint32Array(FT*FT)};
+const STATIC={key:'static',fog:14,step:2,run:9999,straight:1,loop:0,longOK:1,col:'#b4b4b4',indoor:true,wall:new Uint32Array(T*T),floor:new Uint32Array(FT*FT),ceil:new Uint32Array(FT*FT)};
 let fuzzAt=-1e9;
 function fuzz(t){
   if(t-fuzzAt<60)return;fuzzAt=t;
@@ -260,6 +289,7 @@ fuzz(0);
 [BRICK,RED,BLUE,GREEN,HEDGE,CORN,PADDED,MARBLE].forEach(b=>{b.fa=avgTex(b.floor);b.ca=avgTex(b.ceil);b.wa=avgTex(b.wall);if(b.pil)b.pa=avgTex(b.pil)});
 STATIC.fa=rgb(70,70,70);STATIC.ca=rgb(175,175,175);STATIC.wa=rgb(127,127,127);
 const BYKEY={brick:BRICK,red:RED,blue:BLUE,green:GREEN,hedge:HEDGE,corn:CORN,padded:PADDED,marble:MARBLE,static:STATIC};
+const VAPOR=[[255,0,255],[0,255,255]].map(fc=>Object.assign({},MARBLE,{fc}));
 /* ---------- the world: structures first, then halls between them ---------- */
 // 1. NODES are placed first: marble rooms, padded cells and crop circles, at least 100 floor tiles (50 cells) apart, edge to edge.
 // 2. HALLS then link them. Red halls leave marble rooms and only run east-west, green halls leave padded cells and only run north-south,
@@ -271,20 +301,10 @@ function rngFor(a,b,salt){
   return ()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^(s>>>15),1|s);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296};
 }
 function mkRoom(kind,x,y,n){
-  return {kind,x,y,n,biome:kind==='marble'?MARBLE:PADDED,
+  return {kind,x,y,n,biome:kind==='marble'?VAPOR[noise(x,y,111)<.5?0:1]:PADDED,
     h:kind==='marble'?n:2*n-1,                 // padded rooms are cubes: as tall as they are wide (2n-1 tiles); marble halls are n tall
     wx0:2*x+1,wx1:2*(x+n),wy0:2*y+1,wy1:2*(y+n)}; // open tiles [wx0,wx1) x [wy0,wy1)
 }
-// outside ground: smooth blobs of brick courtyard and hedge field (brick right around the start)
-function vn(x,y,c,seed){
-  const gx=x/c,gy=y/c,x0=Math.floor(gx),y0=Math.floor(gy),fx=gx-x0,fy=gy-y0,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy),h=(i,j)=>noise(i,j,seed);
-  return (h(x0,y0)*(1-sx)+h(x0+1,y0)*sx)*(1-sy)+(h(x0,y0+1)*(1-sx)+h(x0+1,y0+1)*sx)*sy;
-}
-function fillAt(x,y){
-  if(Math.abs(x)<26&&Math.abs(y)<26)return BRICK;
-  return vn(x+.5,y+.5,60,201)*.65+vn(x+.5,y+.5,26,202)*.35>.56?HEDGE:BRICK;
-}
-
 const CSZ=24,GAP=50,DMAX=170,SUP=64,CLEAR=28; // candidate grid, min gap between nodes (cells), longest link, lookup block, spawn clearance
 const ncache=new Map(),allNodes=[],allRoutes=[];
 function candidate(gx,gy){
@@ -294,7 +314,7 @@ function candidate(gx,gy){
   if(r()<.9){
     const x=Math.floor(gx*CSZ+r()*CSZ),y=Math.floor(gy*CSZ+r()*CSZ),t=r(),type=t<.3?'marble':t<.6?'padded':'corn',pri=r(),seed=Math.floor(r()*1e9);
     const n={id:gx+','+gy,gx,gy,type,x,y,pri,seed,acc:undefined,built:false,pocket:undefined,own:null,partners:null,routes:null};
-    if(type==='corn'){n.Rc=6+Math.floor(r()*4);n.rad=n.Rc+4}
+    if(type==='corn'){n.Rc=5+Math.floor(r()*10);n.rad=n.Rc+4;n.shape=Math.floor(r()*5)}
     else{n.n=type==='marble'?(r()<.5?8:10):2+Math.floor(r()*6);n.rad=n.n/2;n.x0=x-(n.n>>1);n.y0=y-(n.n>>1);n.room=mkRoom(type,n.x0,n.y0,n.n)}
     if(Math.hypot(x,y)>=CLEAR+n.rad+6){c=n;allNodes.push(n)}
   }
@@ -332,14 +352,105 @@ function collides(segs,own,all){
   }
   return false;
 }
+const HMAX=10; // longest straight run of colour hall, in cells
+// a long run wanders: uneven piece lengths, jogging a different distance to either side each time
+function bend(a,b,key,first=HMAX,last=HMAX){
+  const h=a[1]===b[1],d=h?b[0]-a[0]:b[1]-a[1],L=Math.abs(d),g=Math.sign(d);
+  if(L<Math.min(first,last))return [S(a[0],a[1],b[0],b[1],key)];
+  const r=rngFor(a[0]*1009+a[1],b[0]*1009+b[1],61),cuts=[0];
+  let t=1+Math.floor(r()*Math.min(first-1,6));
+  while(t<L){cuts.push(t);if(L-t<last)break;t+=2+Math.floor(r()*Math.max(1,Math.min(first-2,5)))}
+  cuts.push(L);
+  while(cuts.length<4){let w=1;for(let i=2;i<cuts.length;i++)if(cuts[i]-cuts[i-1]>cuts[w]-cuts[w-1])w=i;cuts.splice(w,0,(cuts[w]+cuts[w-1])>>1)}
+  const n=cuts.length-1,off=[0];
+  for(let i=1;i<n-1;i++){
+    const c=[-4,-3,-2,0,2,3,4].filter(o=>o!==off[i-1]&&Math.abs(o-off[i-1])<=5&&(o||i<n-2));
+    off.push(c[Math.floor(r()*c.length)]);
+  }
+  off.push(0);
+  const at=(t,o)=>h?[a[0]+g*t,a[1]+o]:[a[0]+o,a[1]+g*t],out=[],add=(p,q)=>out.push(S(p[0],p[1],q[0],q[1],key));
+  for(let i=0;i<n;i++){add(at(cuts[i],off[i]),at(cuts[i+1],off[i]));if(i<n-1)add(at(cuts[i+1],off[i]),at(cuts[i+1],off[i+1]))}
+  return out;
+}
+// every plain blue corner gets a third arm: a folded dead end of 14 to 19 cells, never more than 4 cells from the working path
+function deadEnds(segs,r){
+  const used=new Set(),ends=new Map(),out=[];
+  for(const s of segs){
+    for(let x=s.x1;x<=s.x2;x++)for(let y=s.y1;y<=s.y2;y++)used.add(K(x,y));
+    const h=s.x1!==s.x2;if(s.key!=='blue'||(!h&&s.y1===s.y2))continue;
+    const len=h?s.x2-s.x1:s.y2-s.y1;
+    for(const [x,y,dx,dy] of [[s.x1,s.y1,h?1:0,h?0:1],[s.x2,s.y2,h?-1:0,h?0:-1]]){
+      const k=K(x,y);if(!ends.has(k))ends.set(k,{x,y,legs:[]});ends.get(k).legs.push({dx,dy,len});
+    }
+  }
+  const through=(x,y)=>segs.filter(s=>x>=s.x1&&x<=s.x2&&y>=s.y1&&y<=s.y2).length;
+  for(const {x,y,legs} of ends.values()){
+    if(legs.length!==2||through(x,y)!==2||legs[0].dx*legs[1].dx+legs[0].dy*legs[1].dy)continue;
+    const near=nodesNear(x,y,45);
+    const close=(x,y)=>segs.some(s=>x>=s.x1-4&&x<=s.x2+4&&y>=s.y1-4&&y<=s.y2+4);
+    const want=14+Math.floor(r()*6),path=[[x,y]],taken=new Set();let tries=250;
+    const walk=()=>{
+      if(path.length>want)return true;
+      if(--tries<0)return false;
+      const [cx,cy]=path[path.length-1],opts=[];
+      for(const [dx,dy] of DIRS){
+        const nx=cx+dx,ny=cy+dy,k=K(nx,ny);
+        if(used.has(k)||taken.has(k)||!close(nx,ny))continue;
+        const n=path.length;
+        if(n===1&&!legs.some(a=>a.dx===-dx&&a.dy===-dy&&a.len<HMAX-1))continue;
+        if(n>2&&path[n-3][0]===cx-2*dx&&path[n-3][1]===cy-2*dy)continue; // 3 cells = 5 tiles straight, no more
+        let hug=0;for(const o of DIRS)if(taken.has(K(nx+o[0],ny+o[1])))hug++;
+        opts.push([hug*.35+r(),nx,ny]);
+      }
+      for(const [,nx,ny] of opts.sort((a,b)=>b[0]-a[0])){
+        if(collides([S(nx,ny,nx,ny,'blue')],[],near))continue;
+        path.push([nx,ny]);taken.add(K(nx,ny));
+        if(walk())return true;
+        path.pop();taken.delete(K(nx,ny));
+      }
+      return false;
+    };
+    if(!walk())continue;
+    taken.forEach(k=>used.add(k));
+    for(let i=0,j=1;j<path.length;j++){ // join straight steps into single pieces
+      const a=path[i],b=path[j],c=path[j+1];
+      if(c&&(c[0]-a[0])*(b[1]-a[1])===(c[1]-a[1])*(b[0]-a[0]))continue;
+      const s=S(a[0],a[1],b[0],b[1],'blue');s.dead=true;out.push(s);i=j;
+    }
+  }
+  return out;
+}
+// within TINT turns of a red or green hall, blue pieces parallel to it take its colour (red runs east-west, green north-south)
+const TINT=5;
+function tint(path,key){
+  let flat=key==='red',turns=0;const want=flat;
+  for(const s of path){
+    if(s.x1===s.x2&&s.y1===s.y2)continue;
+    const h=s.y1===s.y2;
+    if(h!==flat){turns++;flat=h}
+    if(turns>TINT)break;
+    if(h===want)s.key=key;
+  }
+}
 // side doors out into the maze every so often along a hall, plus doors at its free ends
-function finishRoute(id,segs,attach,r,ends){
+function finishRoute(id,segs,attach,r,ends,path){
+  segs=segs.concat(deadEnds(segs,r));
+  if(path){tint(path,'red');tint(path.slice().reverse(),'green')} // after deadEnds, so blue corners keep their third arm
   const bb=[1e9,1e9,-1e9,-1e9];
   for(const s of segs){bb[0]=Math.min(bb[0],s.x1);bb[1]=Math.min(bb[1],s.y1);bb[2]=Math.max(bb[2],s.x2);bb[3]=Math.max(bb[3],s.y2)}
   const route={id,segs,attach,bbox:bb,doors:[],doorSet:new Set(),built:false};
   const add=(hx,hy,ox,oy)=>{route.doors.push({hx,hy,ox,oy});route.doorSet.add(K(ox,oy))};
+  let run=Math.floor(r()*8); // blue doors are spaced by distance travelled, across short pieces
   for(const s of segs){
-    const len=Math.max(s.x2-s.x1,s.y2-s.y1)+1;if(len<6)continue;
+    if(s.key!=='blue'||s.dead)continue;
+    const len=Math.max(s.x2-s.x1,s.y2-s.y1)+1;run+=len-1;
+    if(len<3||run<12)continue;
+    run=Math.floor(r()*5);
+    const t=1+Math.floor(r()*(len-2)),sd=r()<.5?-1:1;
+    if(s.y1===s.y2)add(s.x1+t,s.y1,s.x1+t,s.y1+sd);else add(s.x1,s.y1+t,s.x1+sd,s.y1+t);
+  }
+  for(const s of segs){
+    const len=Math.max(s.x2-s.x1,s.y2-s.y1)+1;if(len<6||s.key!=='static')continue; // red and green never open to brick
     const horiz=s.y1===s.y2;
     for(let t=3+Math.floor(r()*8);t<len-3;t+=14+Math.floor(r()*10)){
       const side=r()<.5?-1:1;
@@ -347,7 +458,8 @@ function finishRoute(id,segs,attach,r,ends){
     }
   }
   for(const e of ends)add(e.x,e.y,e.x+e.dx,e.y+e.dy);
-  if(!route.doors.length){const s=segs[0],mx=(s.x1+s.x2)>>1,my=(s.y1+s.y2)>>1;add(mx,my,mx,my+1)}
+  const s=segs.find(s=>s.key==='blue'||s.key==='static');
+  if(!route.doors.length&&s){const mx=(s.x1+s.x2)>>1,my=(s.y1+s.y2)>>1;add(mx,my,mx,my+1)}
   allRoutes.push(route);return route;
 }
 // which two nodes of the matching kind each marble room / padded cell reaches for
@@ -372,29 +484,32 @@ function buildLinkRoute(M,P){
     // red leaves the marble room east or west, towards the padded cell, and never passes the green column
     const east=P.x>M.x+3?true:P.x<M.x-3?false:r()<.5,yr=M.y0+Math.floor(r()*M.n);
     const xs=east?M.x0+M.n:M.x0-1,mhx=east?M.x0+M.n-1:M.x0;
-    let lr=4+Math.floor(r()*14);lr=Math.max(3,Math.min(lr,Math.abs(P.x-xs)-3));
+    let lr=3+Math.floor(r()*5);lr=Math.max(3,Math.min(lr,Math.abs(P.x-xs)-3));
     const xe=east?xs+lr-1:xs-lr+1;
     // green leaves the padded cell north or south, towards the marble room
     const north=M.y<P.y,xg=P.x0+Math.floor(r()*P.n),ys=north?P.y0-1:P.y0+P.n,pvy=north?P.y0:P.y0+P.n-1;
-    let lg=4+Math.floor(r()*14);lg=Math.max(3,Math.min(lg,Math.abs(ys-M.y)-3));
+    let lg=3+Math.floor(r()*5);lg=Math.max(3,Math.min(lg,Math.abs(ys-M.y)-3));
     const ye=north?ys-lg+1:ys+lg-1;
-    const red=S(xs,yr,xe,yr,'red'),green=S(xg,ys,xg,ye,'green'),E=[xe,yr],G=[xg,ye];
+    const rx=xe+(east?3:-3),gy=ye+(north?-3:3);
+    const red=S(xs,yr,rx,yr,'red'),green=S(xg,ys,xg,gy,'green'),E=[xe,yr],G=[xg,ye];
+    if(Math.abs(G[0]-E[0])<5||Math.abs(G[1]-E[1])<5)continue;
+    const nearTip=b=>[[rx,yr],[xg,gy]].some(([x,y])=>x>=b.x1-1&&x<=b.x2+1&&y>=b.y1-1&&y<=b.y2+1);
     const xm=Math.round(E[0]+(G[0]-E[0])*(.25+r()*.5)),ym=Math.round(E[1]+(G[1]-E[1])*(.25+r()*.5));
     // blue joins the red end to the green end with a bendy path
-    const pats=[[E,[G[0],E[1]],G],[E,[E[0],G[1]],G],[E,[xm,E[1]],[xm,G[1]],G],[E,[E[0],ym],[G[0],ym],G]];
+    const pats=[[E,[E[0],G[1]],G],[E,[E[0],ym],[xm,ym],[xm,G[1]],G]]; // out of red sideways, into green sideways
     for(let i=pats.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[pats[i],pats[j]]=[pats[j],pats[i]]}
     for(const pts of pats){
       const blue=[];
-      for(let i=0;i<pts.length-1;i++)if(pts[i][0]!==pts[i+1][0]||pts[i][1]!==pts[i+1][1])blue.push(S(pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1],'blue'));
-      if(collides([red,green,...blue],[M,P],all))continue;
-      const ends=[],branches=[],bl=blue.filter(s=>Math.max(s.x2-s.x1,s.y2-s.y1)>=8);
+      for(let i=0;i<pts.length-1;i++)if(pts[i][0]!==pts[i+1][0]||pts[i][1]!==pts[i+1][1])blue.push(...bend(pts[i],pts[i+1],'blue',8,8));
+      if(blue.some(nearTip)||collides([red,green,...blue],[M,P],all))continue;
+      const ends=[],branches=[],bl=blue.filter(s=>Math.max(s.x2-s.x1,s.y2-s.y1)>=6);
       for(let b=0;b<2&&bl.length;b++){ // short blue side branches that end in a door
-        const s=bl[Math.floor(r()*bl.length)],horiz=s.y1===s.y2,len=horiz?s.x2-s.x1:s.y2-s.y1,t=3+Math.floor(r()*(len-5)),L=6+Math.floor(r()*9),sd=r()<.5?-1:1;
+        const s=bl[Math.floor(r()*bl.length)],horiz=s.y1===s.y2,len=horiz?s.x2-s.x1:s.y2-s.y1,t=3+Math.floor(r()*(len-5)),L=4+Math.floor(r()*5),sd=r()<.5?-1:1;
         const bx=horiz?s.x1+t:s.x1,by=horiz?s.y1:s.y1+t;
         const br=horiz?S(bx,by,bx,by+sd*L,'blue'):S(bx,by,bx+sd*L,by,'blue');
-        if(!collides([br],[M,P],all)){branches.push(br);ends.push(horiz?{x:bx,y:by+sd*L,dx:0,dy:sd}:{x:bx+sd*L,y:by,dx:sd,dy:0})}
+        if(!nearTip(br)&&!collides([br],[M,P],all)){branches.push(br);ends.push(horiz?{x:bx,y:by+sd*L,dx:0,dy:sd}:{x:bx+sd*L,y:by,dx:sd,dy:0})}
       }
-      return finishRoute('L'+M.id+'|'+P.id,[red,green,...blue,...branches],[{node:M,hx:mhx,hy:yr,rx:xs,ry:yr},{node:P,hx:xg,hy:pvy,rx:xg,ry:ys}],r,ends);
+      return finishRoute('L'+M.id+'|'+P.id,[red,green,...blue,...branches],[{node:M,hx:mhx,hy:yr,rx:xs,ry:yr},{node:P,hx:xg,hy:pvy,rx:xg,ry:ys}],r,ends,blue);
     }
   }
   return null;
@@ -403,7 +518,7 @@ function buildLinkRoute(M,P){
 function stubRoute(n){
   const r=rngFor(n.seed,7,43),all=new Set(nodesNear(n.x,n.y,70));all.add(n);
   for(let at=0;at<8;at++){
-    const L=12+Math.floor(r()*10);let segs,attach,end;
+    const L=7+Math.floor(r()*4);let segs,attach,end;
     if(n.type==='marble'){
       const east=r()<.5,yr=n.y0+Math.floor(r()*n.n),xs=east?n.x0+n.n:n.x0-1,xe=east?xs+L-1:xs-L+1;
       segs=[S(xs,yr,xe,yr,'red')];attach=[{node:n,hx:east?n.x0+n.n-1:n.x0,hy:yr,rx:xs,ry:yr}];end={x:xe,y:yr,dx:east?1:-1,dy:0};
@@ -411,7 +526,11 @@ function stubRoute(n){
       const north=r()<.5,xg=n.x0+Math.floor(r()*n.n),ys=north?n.y0-1:n.y0+n.n,ye=north?ys-L+1:ys+L-1;
       segs=[S(xg,ys,xg,ye,'green')];attach=[{node:n,hx:xg,hy:north?n.y0:n.y0+n.n-1,rx:xg,ry:ys}];end={x:xg,y:ye,dx:0,dy:north?-1:1};
     }
-    if(!collides(segs,[n],all))return finishRoute('S'+n.id,segs,attach,r,[end]);
+    const bx=end.x-end.dx*3,by=end.y-end.dy*3,side=r()<.5?-1:1; // blue leaves sideways, 3 back from the dead end
+    for(const sd of [side,-side]){
+      const ux=Math.abs(end.dy)*sd,uy=Math.abs(end.dx)*sd,tx=bx+ux*8,ty=by+uy*8,all2=segs.concat(S(bx,by,tx,ty,'blue'));
+      if(!collides(all2,[n],all))return finishRoute('S'+n.id,all2,attach,r,[{x:tx,y:ty,dx:ux,dy:uy}]);
+    }
   }
   return null;
 }
@@ -422,7 +541,9 @@ function loopRoute(n){
   const all=new Set(nodesNear(n.x,n.y,110));all.delete(n);
   for(let at=0;at<6;at++){
     const m=n.rad+8+Math.floor(r()*9),x0=n.x-m,x1=n.x+m,y0=n.y-m,y1=n.y+m;
-    const segs=[S(x0,y0,x1,y0,'blue'),S(x0,y1,x1,y1,'blue'),S(x0,y0,x0,y1,'blue'),S(x1,y0,x1,y1,'blue')];
+    const segs=[];
+    for(const [a,c,b] of [[[x0,y0],[n.x,y0],[x1,y0]],[[x0,y1],[n.x,y1],[x1,y1]],[[x0,y0],[x0,n.y],[x0,y1]],[[x1,y0],[x1,n.y],[x1,y1]]])
+      segs.push(...bend(a,c,'blue',8,4),...bend(c,b,'blue',4,8));
     if(collides(segs,[],all))continue;
     let best=null,bd=95;
     for(const o of nodesNear(n.x,n.y,95))if(o.type!=='corn')for(const rt of routesOfNode(o))for(const sg of rt.segs)if(sg.key==='blue'){
@@ -431,10 +552,10 @@ function loopRoute(n){
     }
     if(best){
       const horiz=best.y1===best.y2;
-      const sp=horiz?S(Math.max(x0+3,Math.min(n.x,x1-3)),best.y1,Math.max(x0+3,Math.min(n.x,x1-3)),n.y<best.y1?y1:y0,'blue')
-                    :S(best.x1,Math.max(y0+3,Math.min(n.y,y1-3)),n.x<best.x1?x1:x0,Math.max(y0+3,Math.min(n.y,y1-3)),'blue');
-      const inRange=horiz?(sp.x1>=best.x1&&sp.x1<=best.x2):(sp.y1>=best.y1&&sp.y1<=best.y2);
-      if(inRange&&!collides([sp],[],all))segs.push(sp);
+      const sp=horiz?S(n.x,best.y1,n.x,n.y<best.y1?y1:y0,'blue'):S(best.x1,n.y,n.x<best.x1?x1:x0,n.y,'blue');
+      const inRange=horiz?(n.x>=best.x1&&n.x<=best.x2):(n.y>=best.y1&&n.y<=best.y2);
+      const a=horiz?[n.x,best.y1]:[best.x1,n.y],b=[a[0]===sp.x1?sp.x2:sp.x1,a[1]===sp.y1?sp.y2:sp.y1],z=bend(a,b,'blue');
+      if(inRange&&!collides(z,[],all))segs.push(...z);
     }
     return finishRoute('C'+n.id,segs,[],r,[]);
   }
@@ -464,7 +585,7 @@ function staticRoute(sx,sy){
       const horiz=r()<.5,L=50+Math.floor(r()*40),x=sx*SUP+Math.floor(r()*SUP),y=sy*SUP+Math.floor(r()*SUP);
       const seg=horiz?S(x,y,x+L-1,y,'static'):S(x,y,x,y+L-1,'static');
       const px=Math.max(seg.x1,Math.min(0,seg.x2)),py=Math.max(seg.y1,Math.min(0,seg.y2));
-      if(Math.hypot(px,py)<127||collides([seg],[],all))continue;
+      if(Math.hypot(px,py)<127)continue;
       rt=finishRoute('s'+key,[seg],[],r,[{x:seg.x1,y:seg.y1,dx:horiz?-1:0,dy:horiz?0:-1},{x:seg.x2,y:seg.y2,dx:horiz?1:0,dy:horiz?0:1}]);
     }
   }
@@ -482,70 +603,55 @@ function supGeom(sx,sy){
   for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)add(staticRoute(sx+a,sy+b));
   g={nodes,routes};gcache.set(key,g);return g;
 }
-const HPRI={red:0,green:1,blue:2,static:3};
+const HPRI={red:0,green:1,blue:2,static:-1};
 function hallKey(g,cx,cy){
-  let best=null,bp=9;
-  for(const r of g.routes){
-    const bb=r.bbox;if(cx<bb[0]||cx>bb[2]||cy<bb[1]||cy>bb[3])continue;
-    for(const s of r.segs)if(cx>=s.x1&&cx<=s.x2&&cy>=s.y1&&cy<=s.y2&&HPRI[s.key]<bp){bp=HPRI[s.key];best=s.key}
-  }
-  return best;
-}
-// a cell that sits in the way of a pocket flood: a hall, a room, or another crop circle
-function isObstacle(cx,cy,self){
-  const g=supGeom(Math.floor(cx/SUP),Math.floor(cy/SUP));
-  for(const n of g.nodes){
-    if(n===self)continue;
-    if(n.type==='corn'){if(Math.hypot(cx-n.x,cy-n.y)<=n.Rc)return true}
-    else if(cx>=n.x0&&cx<n.x0+n.n&&cy>=n.y0&&cy<n.y0+n.n)return true;
-  }
-  return hallKey(g,cx,cy)!==null;
-}
-// is this crop circle boxed in? flood the ground around it; if the flood is walled in, that pocket gets brick edges and a hedge maze
-function pocketOf(n){
-  if(n.pocket!==undefined)return n.pocket;
-  const CAP=22000,vis=new Set([K(n.x,n.y)]),q=[[n.x,n.y]],edge=new Set();
-  for(let h=0;h<q.length&&q.length<=CAP;h++){
-    const [x,y]=q[h];
-    for(const o of DIRS){
-      const nx=x+o[0],ny=y+o[1],k=K(nx,ny);
-      if(vis.has(k))continue;
-      if(isObstacle(nx,ny,n)){edge.add(K(x,y));continue}
-      vis.add(k);q.push([nx,ny]);
+  if(!g.map){
+    g.map=new Map();
+    for(const r of g.routes)for(const s of r.segs)for(let x=s.x1;x<=s.x2;x++)for(let y=s.y1;y<=s.y2;y++){
+      const k=K(x,y),old=g.map.get(k);if(old===undefined||HPRI[s.key]<HPRI[old])g.map.set(k,s.key);
     }
   }
-  if(q.length>CAP)return n.pocket=null;
-  const brick=new Set(edge);                        // the inner edge of the loop: 2 cells of brick
-  for(const [x,y] of q)if(!brick.has(K(x,y)))for(const o of DIRS)if(edge.has(K(x+o[0],y+o[1]))){brick.add(K(x,y));break}
-  return n.pocket={cells:vis,brick};
+  return g.map.get(K(cx,cy))||null;
 }
-const pcache=new Map();
-function pocketNodes(sx,sy){
-  const key=sx*4099+sy;let l=pcache.get(key);
-  if(!l){l=nodesNear(sx*SUP+SUP/2,sy*SUP+SUP/2,SUP/2+200).filter(n=>n.type==='corn'&&pocketOf(n));pcache.set(key,l)}
-  return l;
+// crop circle outline, 4-fold symmetric
+function inShape(n,x,y){
+  const R=n.Rc,X=Math.abs(x),Y=Math.abs(y),d=Math.hypot(x,y);
+  if(d>R+.01)return false;
+  if(!X||!Y)return true;
+  if(n.shape===1)return X+Y<=R+1+(R>>2);                        // rounded diamond
+  if(n.shape===2)return Math.max(X,Y)<=R*.78;                   // square with tips
+  if(n.shape===3)return d<=R*(.74+.26*Math.cos(4*Math.atan2(y,x))); // four petals
+  if(n.shape===4)return Math.min(X,Y)<=R*.36||d<=R*.62;         // broad cross
+  return true;
 }
-
+const BRICK_W=3; // width of the brick barrier, in cells
+// is this cell part of a colour hall or a room?
+function isInner(cx,cy){
+  const g=supGeom(Math.floor(cx/SUP),Math.floor(cy/SUP));
+  for(const n of g.nodes)if(n.type!=='corn'&&cx>=n.x0&&cx<n.x0+n.n&&cy>=n.y0&&cy<n.y0+n.n)return true;
+  const k=hallKey(g,cx,cy);return k!==null&&k!=='static';
+}
 /* ---------- what is in a cell ---------- */
 // host = region type, rm = room, cc = crop circle, gate = circle whose gate opens here, door = halls with a side door opening onto this cell, struct = halls/rooms/circles
 const icache=new Map();
 function computeCell(cx,cy){
   const sx=Math.floor(cx/SUP),sy=Math.floor(cy/SUP),g=supGeom(sx,sy);
   let host=null,rm=null,cc=null,gate=null;
-  for(const n of g.nodes){
+  const hk=hallKey(g,cx,cy);
+  if(hk!=='static')for(const n of g.nodes){
     if(n.type==='corn'){
-      const d=Math.hypot(cx-n.x,cy-n.y);
-      if(d<=n.Rc)return {host:CORN,rm:null,cc:n,gate:null,door:null,struct:true};
-      if(d<=n.rad)host=HEDGE;                                                            // 4-cell hedge ring round every crop circle
-      if((Math.abs(cx-n.x)===n.Rc+1&&cy===n.y)||(Math.abs(cy-n.y)===n.Rc+1&&cx===n.x))gate=n; // where the four gates open outwards
+      const dx=cx-n.x,dy=cy-n.y;
+      if(inShape(n,dx,dy))return {host:CORN,rm:null,cc:n,gate:null,door:null,struct:true};
+      if((Math.abs(dx)===n.Rc+1&&!dy)||(Math.abs(dy)===n.Rc+1&&!dx))gate=n;
     }else if(cx>=n.x0&&cx<n.x0+n.n&&cy>=n.y0&&cy<n.y0+n.n)return {host:n.type==='marble'?RED:GREEN,rm:n.room,cc:null,gate:null,door:null,struct:true};
   }
-  const hk=host?null:hallKey(g,cx,cy);
-  if(hk)return {host:BYKEY[hk],rm:null,cc:null,gate:null,door:null,struct:true};
-  if(!host){
-    for(const n of pocketNodes(sx,sy)){const p=n.pocket,k=K(cx,cy);if(p.cells.has(k)){host=p.brick.has(k)?BRICK:HEDGE;break}}
-    if(!host)host=fillAt(cx,cy);
+  if(hk){
+    let d=null;if(hk==='static')for(const r of g.routes)if(r.segs[0].key==='static'&&r.doorSet.has(K(cx,cy)))(d=d||[]).push(r);
+    return {host:BYKEY[hk],rm:null,cc:null,gate:null,door:d,struct:true};
   }
+  host=HEDGE;
+  const W3=BRICK_W;
+  for(let a=-W3;a<=W3&&host===HEDGE;a++)for(let b=-W3;b<=W3;b++)if((a||b)&&isInner(cx+a,cy+b)){host=BRICK;break}
   let door=null;
   for(const r of g.routes)if(r.doorSet.has(K(cx,cy)))(door=door||[]).push(r);
   return {host,rm,cc,gate,door,struct:false};
@@ -560,11 +666,17 @@ const tileCol=(tx,ty)=>regionAt(tx,ty).col;
 function resetWorld(){for(const n of allNodes)n.built=false;for(const r of allRoutes)r.built=false}
 
 // where the nearest place of a kind is, for the debug "walk to" menu
-const hostMatch=(x,y,key)=>{const ci=cellInfo(x,y);return key==='padded'||key==='marble'?!!ci.rm&&ci.rm.kind===key:ci.host.key===key&&!ci.rm};
+const isKind=(ci,key)=>key==='padded'||key==='marble'?!!ci.rm&&ci.rm.kind===key:/^corn\d/.test(key)?!!ci.cc&&ci.cc.shape===+key[4]:ci.host.key===key&&!ci.rm;
+const hostMatch=(x,y,key)=>isKind(cellInfo(x,y),key);
 function findNearest(key,cx,cy){
   let best=null,bd=1e18;
   const consider=(x,y)=>{const d=Math.hypot(x-cx,y-cy);if(d<bd&&hostMatch(x,y,key)){bd=d;best={x,y}}};
-  if(key==='brick'||key==='hedge'){
+  if(key==='brick'){
+    const sx=Math.floor(cx/SUP),sy=Math.floor(cy/SUP);
+    for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++)for(const r of supGeom(sx+a,sy+b).routes)for(const s of r.segs)for(const o of [-1,1]){consider(s.x1+o,s.y1+o);consider((s.x1+s.x2>>1)+o,(s.y1+s.y2>>1)+o)}
+    return best;
+  }
+  if(key==='hedge'){
     for(let rr=0;rr<=24&&!best;rr++)for(let a=-rr;a<=rr;a++)for(let b=-rr;b<=rr;b++){if(Math.max(Math.abs(a),Math.abs(b))===rr)consider(cx+a*6,cy+b*6)}
     return best;
   }
@@ -573,7 +685,7 @@ function findNearest(key,cx,cy){
     for(let a=-rr;a<=rr;a++)for(let b=-rr;b<=rr;b++){
       if(Math.max(Math.abs(a),Math.abs(b))!==rr)continue;
       const g=supGeom(sx0+a,sy0+b);
-      for(const n of g.nodes)if(n.type===key||(key==='marble'&&n.type==='marble'))consider(n.x,n.y);
+      for(const n of g.nodes)if(n.type===key||key==='corn'+n.shape)consider(n.x,n.y);
       if(key==='red'||key==='green'||key==='blue'||key==='static')for(const r of g.routes)for(const s of r.segs)if(s.key===key){
         const mx=(s.x1+s.x2)>>1,my=(s.y1+s.y2)>>1;consider(mx,my);consider(s.x1,s.y1);consider(s.x2,s.y2);
       }
@@ -604,6 +716,10 @@ function allowed(c,di){
   if(cellInfo(tx,ty).struct)return false; // halls, rooms and crop circles are only ever built by their own builders
   const B=cellBiome(c),len=straightBack(c.x,c.y,di)+2;
   if(len>B.run)return false;
+  if(B===HEDGE&&len>=3)for(const p of [(di+1)%4,(di+3)%4]){ // no straight piece beside another: wind instead
+    const s=DIRS[p],along=(x,y)=>(cells.get(K(x+s[0],y+s[1]))||0)&DIRS[(di+2)%4][2];
+    if(along(tx,ty)&&along(c.x,c.y))return false;
+  }
   if(len===LONG&&!B.longOK)for(const h of longSpots)if(Math.max(Math.abs(h.x-c.x),Math.abs(h.y-c.y))<=LONG_GAP)return false;
   return true;
 }
@@ -622,18 +738,40 @@ function isColumn(tx,ty){
   return !!((i&1)&&(j&1));
 }
 // a room is a block of cells joined together; its only doors are the ends of the halls that attach to it
+const isStatic=(x,y)=>cellInfo(x,y).host===STATIC;
 function buildRoom(rm){
   const keys=new Set();
-  for(let i=0;i<rm.n;i++)for(let j=0;j<rm.n;j++)keys.add(K(rm.x+i,rm.y+j));
+  for(let i=0;i<rm.n;i++)for(let j=0;j<rm.n;j++)if(!isStatic(rm.x+i,rm.y+j))keys.add(K(rm.x+i,rm.y+j));
   for(let i=0;i<rm.n;i++)for(let j=0;j<rm.n;j++){
     const x=rm.x+i,y=rm.y+j,k=K(x,y);
+    if(!keys.has(k))continue;
     let bits=cells.get(k)||0;
     for(const d of DIRS)if(keys.has(K(x+d[0],y+d[1])))bits|=d[2];
     cells.set(k,bits);roomSet.add(k);
   }
+  const opened=new Set(); // one doorway from each side of the room into a static hall cutting through it
+  for(let i=0;i<rm.n;i++)for(let j=0;j<rm.n;j++){const x=rm.x+i,y=rm.y+j;
+    if(isStatic(x,y))DIRS.forEach((d,di)=>{if(!opened.has(di)&&keys.has(K(x+d[0],y+d[1]))){opened.add(di);link(x,y,x+d[0],y+d[1])}})}
 }
 function setBit(x,y,b){const k=K(x,y);cells.set(k,(cells.get(k)||0)|b)}
-function link(x1,y1,x2,y2){const di=DIRS.findIndex(o=>o[0]===x2-x1&&o[1]===y2-y1);setBit(x1,y1,DIRS[di][2]);setBit(x2,y2,DIRS[di][3])}
+const HALLS=new Set([RED,GREEN,BLUE]);
+// does this colour's own hall run through the cell along the x axis (ax 0) or y axis (ax 1)?
+function runsAlong(x,y,ax){
+  const g=supGeom(Math.floor(x/SUP),Math.floor(y/SUP)),k=cellInfo(x,y).host.key;
+  return g.routes.some(r=>r.segs.some(s=>s.key===k&&x>=s.x1&&x<=s.x2&&y>=s.y1&&y<=s.y2&&(ax?s.y1!==s.y2:s.x1!==s.x2)));
+}
+function hallOK(x1,y1,x2,y2,di){
+  const a=cellInfo(x1,y1),b=cellInfo(x2,y2);
+  if(a.rm||b.rm||!HALLS.has(a.host)||!HALLS.has(b.host))return true;
+  if(a.host!==b.host&&runsAlong(x1,y1,di&1?0:1)&&runsAlong(x2,y2,di&1?0:1))return false; // head-on colour change
+  let n=2;
+  for(const [x0,y0,d] of [[x1,y1,(di+2)%4],[x2,y2,di]]){
+    let x=x0,y=y0;const o=DIRS[d];
+    while(n<=HMAX&&((cells.get(K(x,y))||0)&o[2])){x+=o[0];y+=o[1];if(!HALLS.has(cellInfo(x,y).host)||cellInfo(x,y).rm)break;n++}
+  }
+  return n<=HMAX;
+}
+function link(x1,y1,x2,y2){const di=DIRS.findIndex(o=>o[0]===x2-x1&&o[1]===y2-y1);if(!hallOK(x1,y1,x2,y2,di))return;setBit(x1,y1,DIRS[di][2]);setBit(x2,y2,DIRS[di][3])}
 const pending=new Set(); // halls that are reachable (they touch something already built) but not built yet; built when you get near
 function buildNode(n){if(n.built)return;n.built=true;buildRoom(n.room)}
 function buildRoute(r){
@@ -670,9 +808,9 @@ function buildPendingNear(pcx,pcy){
 }
 // crop circle maze with 4-fold rotational symmetry: a random maze in one quarter, copied round the centre by 90 degrees each time
 const patCache=new Map();
-function circlePattern(Rc,seed){
-  const key=Rc+','+seed,hit=patCache.get(key);if(hit)return hit;
-  const r=rngFor(seed,Rc,51),R2=Rc*Rc+.001,inDisc=(x,y)=>x*x+y*y<=R2;
+function circlePattern(n){
+  const {Rc,seed}=n,key=n.id+','+seed,hit=patCache.get(key);if(hit)return hit;
+  const r=rngFor(seed,Rc,51),inDisc=(x,y)=>inShape(n,x,y);
   const D=[],inD=new Set(),dk=(x,y)=>x*256+y;
   for(let x=1;x<=Rc;x++)for(let y=0;y<=Rc;y++)if(inDisc(x,y)){D.push([x,y]);inD.add(dk(x,y))}
   const rot=(x,y,k)=>{for(let i=0;i<k;i++){const t=x;x=-y;y=t}return [x,y]};
@@ -694,12 +832,26 @@ function circlePattern(Rc,seed){
   orbit(0,0,1,0);                                       // the centre joins all four quarters
   let made=0;                                           // two links between neighbouring quarters make the loops round the middle
   for(let t=0;t<40&&made<2;t++){const x=2+Math.floor(r()*Math.max(1,Rc-2));if(inDisc(x,-1)&&inDisc(x,0)){orbit(x,0,x,-1);made++}}
-  const out=[];for(const [k,b] of bits){const [x,y]=k.split(',').map(Number);out.push([x,y,b])}
+  // clearings: open floor and sky, all radially symmetric
+  const p=Math.round(Rc*.6),q=Math.max(2,Math.round(Rc*.28)),d=Math.hypot;
+  const kinds=[(x,y)=>d(x,y)<=q+.5,                                                   // heart
+    (x,y)=>Math.abs(d(x,y)-p)<=1,                                                     // ring
+    (x,y)=>Math.min(d(Math.abs(x)-p,y),d(x,Math.abs(y)-p))<=q*.8+.3,                  // four satellites
+    (x,y)=>d(Math.abs(x)-Math.round(p*.7),Math.abs(y)-Math.round(p*.7))<=q*.8+.3];    // four corners
+  const picks=r()<.15?[]:[kinds[Math.floor(r()*4)]];if(Rc>8&&r()<.6)picks.push(kinds[Math.floor(r()*4)]);
+  const open=new Set();
+  for(let x=-Rc;x<=Rc;x++)for(let y=-Rc;y<=Rc;y++)if(inDisc(x,y)&&picks.some(f=>f(x,y)))open.add(x+','+y);
+  for(const k of open){const [x,y]=k.split(',').map(Number);if(open.has((x+1)+','+y))addE(x,y,x+1,y);if(open.has(x+','+(y+1)))addE(x,y,x,y+1)}
+  const out=[];for(const [k,b] of bits){const [x,y]=k.split(',').map(Number);out.push([x,y,b,open.has(k)])}
   patCache.set(key,out);return out;
 }
 function buildCircle(n){
   if(n.built)return;n.built=true;
-  for(const [dx,dy,b] of circlePattern(n.Rc,n.seed))setBit(n.x+dx,n.y+dy,b);
+  for(const [dx,dy,b,open] of circlePattern(n)){
+    const x=n.x+dx,y=n.y+dy;if(isStatic(x,y))continue;
+    let m=b;for(const o of DIRS)if(isStatic(x+o[0],y+o[1]))m&=~o[2];
+    setBit(x,y,m);if(open)roomSet.add(K(x,y));
+  }
   for(let k=0;k<4;k++){ // four gates, one on each side, opening onto the hedge ring
     let gx=n.Rc,gy=0,ox=1,oy=0;
     for(let i=0;i<k;i++){let t=gx;gx=-gy;gy=t;t=ox;ox=-oy;oy=t}
@@ -710,11 +862,21 @@ function buildCircle(n){
   }
 }
 let failKey=null;
-function freeDirs(c){const r=[];DIRS.forEach((o,di)=>{if(!cells.has(K(c.x+o[0],c.y+o[1]))&&allowed(c,di))r.push(di)});return r}
+let tip=null,tipLeft=0,tipStraight=.5;
+// is there space for a real branch (4+ cells) starting here?
+function roomy(x,y){
+  const ci=cellInfo(x,y);if(ci.door||ci.gate)return true;
+  const q=[[x,y]],v=new Set([K(x,y)]);
+  for(let h=0;h<q.length&&q.length<4;h++)for(const o of DIRS){const a=q[h][0]+o[0],b=q[h][1]+o[1],k=K(a,b);if(!v.has(k)&&!cells.has(k)&&!cellInfo(a,b).struct){v.add(k);q.push([a,b])}}
+  return q.length>=4;
+}
+function freeDirs(c){const r=[],hedge=c!==tip&&cellBiome(c)===HEDGE;DIRS.forEach((o,di)=>{const x=c.x+o[0],y=c.y+o[1];if(!cells.has(K(x,y))&&allowed(c,di)&&(!hedge||roomy(x,y)))r.push(di)});return r}
 function grow(pcx,pcy){
   const near=c=>Math.max(Math.abs(c.x-pcx),Math.abs(c.y-pcy))<=R;
   const free=freeDirs;
   let pick=-1;
+  if(tip&&tipLeft>0&&near(tip)&&free(tip).length)pick=active.lastIndexOf(tip);
+  const carry=pick>=0;
   for(let t=0;t<30&&pick<0&&active.length;t++){
     const i=Math.random()<.35?active.length-1-Math.floor(Math.random()*Math.min(4,active.length)):Math.floor(Math.random()*active.length);
     if(near(active[i])&&free(active[i]).length)pick=i;
@@ -731,12 +893,14 @@ function grow(pcx,pcy){
   const c=active[pick],opts=free(c),B=cellBiome(c),bits=cells.get(K(c.x,c.y));
   const st=opts.filter(d=>bits&DIRS[(d+2)%4][2]),tn=opts.filter(d=>!st.includes(d));
   const rp=a=>a[Math.floor(Math.random()*a.length)];
-  const di=st.length&&(!tn.length||Math.random()<B.straight)?st[0]:rp(tn.length?tn:opts),o=DIRS[di];
+  const di=st.length&&(!tn.length||Math.random()<(B===HEDGE&&carry?tipStraight:B.straight))?st[0]:rp(tn.length?tn:opts),o=DIRS[di];
   if(!B.longOK&&straightBack(c.x,c.y,di)+2===LONG)longSpots.push({x:c.x+o[0],y:c.y+o[1]});
   const nx=c.x+o[0],ny=c.y+o[1];
   cells.set(K(c.x,c.y),bits|o[2]);
   cells.set(K(nx,ny),o[3]);
   active.push({x:nx,y:ny});
+  if(!carry){tipLeft=6+Math.floor(Math.random()**1.5*34);tipStraight=.1+Math.random()*.55}
+  tip=cellBiome({x:nx,y:ny})===HEDGE?active[active.length-1]:null;tipLeft--;
   const ci=cellInfo(nx,ny);
   if(ci.door)for(const r of ci.door)buildRoute(r); // reaching a hall's side door builds the hall
   if(ci.gate)buildCircle(ci.gate);                 // reaching a crop circle's gate builds the circle
@@ -763,23 +927,42 @@ function isFrame(tx,ty){
   if(v===undefined){
     let ax,ay,bx,by;
     if(ty&1){ax=(tx>>1)-1;ay=(ty-1)>>1;bx=tx>>1;by=ay}else{ax=(tx-1)>>1;ay=(ty>>1)-1;bx=ax;by=ty>>1}
-    v=hostAt(ax,ay).indoor!==hostAt(bx,by).indoor;fcache.set(k,v);
+    const ra=roomAtCell(ax,ay),rb=roomAtCell(bx,by);
+    v=!!ra!==!!rb?((ra||rb).kind==='marble'?2:3):+(hostAt(ax,ay).indoor!==hostAt(bx,by).indoor);fcache.set(k,v);
   }
   return v;
+}
+// blue hall <-> brick: a thin partition on the tile edge where the two biomes meet
+function isDoor(tx,ty){
+  if(!isFrame(tx,ty))return false;
+  const a=ty&1?hostAt((tx>>1)-1,(ty-1)>>1):hostAt((tx-1)>>1,(ty>>1)-1),b=hostAt(tx>>1,ty>>1);
+  return (a===BLUE&&b===BRICK)||(a===BRICK&&b===BLUE);
+}
+const DL=16,DR=48,DTOP=16; // opening, in texture pixels
+function doorBlock(x,y){
+  const bad=(d,v)=>Math.abs(d)<.12&&(v<.37||v>.63);
+  let mx=Math.round(x),my=Math.floor(y);
+  if((my&1)&&!(mx&1)&&bad(x-mx,y-my)&&isDoor(mx,my))return true;
+  mx=Math.floor(x);my=Math.round(y);
+  return !!((mx&1)&&!(my&1)&&bad(y-my,x-mx)&&isDoor(mx,my));
 }
 /* ---------- player ---------- */
 const P={x:1.5,y:1.5,a:0};
 const seen=new Set(),seenList=[],marks=new Map();
 function reset(){
-  cells.clear();roomSet.clear();pending.clear();resetWorld();active=[{x:0,y:0}];cells.set(K(0,0),0);longSpots.length=0;failKey=null;
+  cells.clear();roomSet.clear();pending.clear();resetWorld();active=[{x:0,y:0}];cells.set(K(0,0),0);longSpots.length=0;failKey=null;tip=null;
   seen.clear();seenList.length=0;marks.clear();seen.add(K(0,0));seenList.push({x:0,y:0});
   P.x=1.5;P.y=1.5;
   for(let i=0;i<500;i++)grow(0,0);
   const b=cells.get(K(0,0));P.a=b&2?0:b&4?Math.PI/2:b&8?Math.PI:-Math.PI/2;
 }
 reset();
-function hit(x,y,r){return wall(Math.floor(x-r),Math.floor(y-r))||wall(Math.floor(x+r),Math.floor(y-r))||wall(Math.floor(x-r),Math.floor(y+r))||wall(Math.floor(x+r),Math.floor(y+r))}
-function move(nx,ny){if(!hit(nx,P.y,.22))P.x=nx;if(!hit(P.x,ny,.22))P.y=ny}
+function hit(x,y,r){return doorBlock(x,y)||wall(Math.floor(x-r),Math.floor(y-r))||wall(Math.floor(x+r),Math.floor(y-r))||wall(Math.floor(x-r),Math.floor(y+r))||wall(Math.floor(x+r),Math.floor(y+r))}
+function move(nx,ny){
+  // ease toward the middle of a doorway instead of snagging on its frame
+  const ease=(v,by)=>{const c=Math.floor(v)+.5;return v+Math.sign(c-v)*Math.min(Math.abs(c-v),Math.abs(by))};
+  if(doorBlock(nx,P.y)){const y=ease(P.y,nx-P.x);if(!hit(P.x,y,.22))P.y=y}
+  if(doorBlock(P.x,ny)){const x=ease(P.x,ny-P.y);if(!hit(x,P.y,.22))P.x=x}if(!hit(nx,P.y,.22))P.x=nx;if(!hit(P.x,ny,.22))P.y=ny}
 
 const keys={};let showMap=true,bigMap=false,RUN=5.5;
 const MOVE=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE']);
@@ -843,9 +1026,9 @@ function setAuto(m,tgt){
   autoOpen=m==='explore'||m==='home';
   updateAutoUI();
 }
-ab.addEventListener('click',()=>{ab.blur();if(auto==='to'){setAuto(null);return}autoOpen=true;updateAutoUI()});
-abe.addEventListener('click',()=>{abe.blur();setAuto(auto==='explore'?null:'explore')});
-abo.addEventListener('click',()=>{abo.blur();setAuto(auto==='home'?null:'home')});
+ab.addEventListener('click',()=>{ab.blur();if(auto==='to'){setAuto(null);openPanel(null);return}autoOpen=true;updateAutoUI()});
+abe.addEventListener('click',()=>{abe.blur();openPanel(null);setAuto(auto==='explore'?null:'explore')});
+abo.addEventListener('click',()=>{abo.blur();openPanel(null);setAuto(auto==='home'?null:'home')});
 updateAutoUI();
 // tiles the player has marked on the map count as solid walls for the walker
 const edgeBlocked=(x,y,o)=>marks.size>0&&(marks.has(K(2*x+1+o[0],2*y+1+o[1]))||marks.has(K(2*(x+o[0])+1,2*(y+o[1])+1)));
@@ -876,12 +1059,12 @@ function planTo(sx,sy,tg){
 }
 function arrived(key){
   if(key==='padded'||key==='marble')return regionAt(Math.floor(P.x),Math.floor(P.y)).key===key;
-  return hostAt(Math.floor(P.x/2),Math.floor(P.y/2)).key===key;
+  return isKind(cellInfo(Math.floor(P.x/2),Math.floor(P.y/2)),key);
 }
 function dmsg(t){document.getElementById('dmsg').textContent=t||''}
 // The world map tells us exactly where the target is, but the maze only exists near us. So we "scout": grow the maze ahead of time, always from the
 // open end that is closest to the target, until a cell of the wanted kind exists. The walker then just follows the known route.
-const matchCell=(x,y,key)=>{const ci=cellInfo(x,y);return key==='padded'||key==='marble'?!!ci.rm&&ci.rm.kind===key:ci.host.key===key};
+const matchCell=hostMatch;
 function findExisting(tg){
   let best=null,bd=1e18;
   for(let dx=-4;dx<=4;dx++)for(let dy=-4;dy<=4;dy++){
@@ -984,7 +1167,9 @@ function update(dt){
 // fog blends towards a colour: amount = density * distance / (biome fog distance * distance setting), capped at 90% (up to 100% when dense)
 const FOG={dist:1,dens:1};
 let FR=0,FG=0,FB=0;
-function setFogColor(hex){const n=parseInt(hex.slice(1),16);FR=(n>>16)&255;FG=(n>>8)&255;FB=n&255}
+let userFog=[0,0,0];
+function setFogColor(hex){const n=parseInt(hex.slice(1),16);userFog=[(n>>16)&255,(n>>8)&255,n&255]}
+function useFog(B){const c=B.fc||userFog;FR=c[0];FG=c[1];FB=c[2]}
 setFogColor('#000000');
 const fogA=(d,fog)=>{const a=d/(fog*FOG.dist)*FOG.dens,cap=FOG.dens>1?Math.min(1,.9+.1*(FOG.dens-1)):.9;return ((a<0?0:a>cap?cap:a)*256)|0};
 // light l (0..256) on colour c, then fog amount A (0..256)
@@ -1005,6 +1190,7 @@ function edgeMask(tx,ty){
 function drawWall(x,yTop,yBot,ctop,tex,tx,d,light,B,avg,cap){
   const ys=Math.max(ctop,Math.ceil(yTop-.5)),ye=Math.min(H-1,Math.ceil(yBot-.5)-1);
   if(ye<ys)return;
+  useFog(B);
   const sc=H/d,st=T/sc,A=fogA(d,B.fog),tb=blurT(d);
   let tp=(ys+.5-HF)*st+T*.5;
   for(let y=ys;y<=ye;y++){
@@ -1022,10 +1208,18 @@ function drawWall(x,yTop,yBot,ctop,tex,tx,d,light,B,avg,cap){
 const frD=new Float64Array(8),frUu=new Float64Array(8),frC=new Int32Array(8),frX=new Int32Array(8),frY=new Int32Array(8);
 let frU=0;
 function frameHit(mx,my,rx,ry){
-  let d;
-  if(my&1){d=(mx+.5-P.x)/rx;if(d<.02)return -1;const yy=P.y+d*ry;if(yy<my||yy>=my+1)return -1;frU=yy-my}
-  else{d=(my+.5-P.y)/ry;if(d<.02)return -1;const xx=P.x+d*rx;if(xx<mx||xx>=mx+1)return -1;frU=xx-mx}
+  let d;let off=isDoor(mx,my)?0:.5;
+  if(isFrame(mx,my)===2)off=(my&1?roomAtCell((mx>>1)-1,(my-1)>>1):roomAtCell((mx-1)>>1,(my>>1)-1))?0:1;
+  if(my&1){d=(mx+off-P.x)/rx;if(d<.02)return -1;const yy=P.y+d*ry;if(yy<my||yy>=my+1)return -1;frU=yy-my}
+  else{d=(my+off-P.y)/ry;if(d<.02)return -1;const xx=P.x+d*rx;if(xx<mx||xx>=mx+1)return -1;frU=xx-mx}
   return d;
+}
+let creep=null; // brick with hedge growing in from the left (1), right (2) or both (3)
+function creepTex(m){
+  if(!creep)creep=[1,2,3].map(m=>mk((x,y)=>{
+    const j=(noise(x>>2,y>>2,96)-.5)*22+(noise(x,y,97)-.5)*8+(y/T)*10;
+    return ((m&1)&&x+8<j+14)||((m&2)&&T+7-x<j+14)?HEDGE.wall[y*T+x]:BRICK.wall[y*T+x]}));
+  return creep[m-1];
 }
 function render(){
   const dx=Math.cos(P.a),dy=Math.sin(P.a),L=.8,plx=-dy*L,ply=dx*L;
@@ -1042,6 +1236,10 @@ function render(){
       if(rm&&fx>=rm.wx0&&fx<rm.wx1&&fy>=rm.wy0&&fy<rm.wy1)B=rm.biome;
       const i=((((fy+1e5)*48)|0)%FT)*FT+((((fx+1e5)*48)|0)%FT);
       let c=B.floor[i];
+      if(!rm&&(B===HEDGE||B===BRICK)){ // ragged, blended edge where the two meet
+        const u=(fx*24)|0,v=(fy*24)|0,qx=Math.floor((fx+(noise(u,v,98)-.5)*1.1)*.5),qy=Math.floor((fy+(noise(u,v,99)-.5)*1.1)*.5);
+        if(qx!==cx||qy!==cy){const n=hostAt(qx,qy);if(n===HEDGE||n===BRICK)c=n.floor[i]}
+      }
       if(B.grassEdge&&rd<14){
         const tx=Math.floor(fx),ty=Math.floor(fy),m=edgeMask(tx,ty);
         if(m){
@@ -1051,7 +1249,7 @@ function render(){
         }
       }
       if(tb)c=mixc(c,B.fa,tb);
-      buf[a+x]=fg(c,256,fogA(rd,B.fog));
+      useFog(B);buf[a+x]=fg(c,256,fogA(rd,B.fog));
       fx+=sx;fy+=sy;
     }
   }
@@ -1069,7 +1267,7 @@ function render(){
       const i=((((fy+1e5)*48)|0)%FT)*FT+((((fx+1e5)*48)|0)%FT);
       let c=B.ceil[i];
       const tb=blurT(rd);if(tb)c=mixc(c,B.ca,tb);
-      buf[a+x]=fg(c,256,fogA(rd,B.fog));
+      useFog(B);buf[a+x]=fg(c,256,fogA(rd,B.fog));
     }
   }
   // walls, column by column. Each tile has a ceiling height; where it changes along the ray we draw the wall above a doorway (going down)
@@ -1103,15 +1301,40 @@ function render(){
     const B=regionAt(side?mx:mx-stx,side?my-sty:my);
     let wx=side?P.x+pd*rx:P.y+pd*ry;wx-=Math.floor(wx);
     let tx=(wx*T)|0;if((!side&&rx>0)||(side&&ry<0))tx=T-1-tx;
-    const col=B.pil&&!(mx&1)&&!(my&1);
-    drawWall(x,HF-(ph-.5)*sc,HF+.5*sc,ctop,col?B.pil:B.wall,tx,pd,side?192:256,B,col?B.pa:B.wa,col?ph:0);
+    const col=B.pil&&isColumn(mx,my);
+    let wt=B.wall;
+    if(B===BRICK){
+      const ax=side?mx:mx-stx,ay=side?my-sty:my,h=(d)=>regionAt(ax+(side?d:0),ay+(side?0:d))===HEDGE;
+      const flip=(!side&&rx>0)||(side&&ry<0),m=(h(flip?1:-1)?1:0)|(h(flip?-1:1)?2:0);
+      if(m)wt=creepTex(m);
+    }
+    drawWall(x,HF-(ph-.5)*sc,HF+.5*sc,ctop,col?B.pil:wt,tx,pd,side?192:256,B,col?B.pa:B.wa,col?ph:0);
     for(let k=nf-1;k>=0;k--){
       const d=frD[k];if(d>=pd)continue;
       const s2=H/d,ys=Math.max(frC[k],Math.ceil(HF-.5*s2-.5)),ye=Math.min(H-1,Math.ceil(HF+.5*s2-.5)-1);
       if(ye<ys)continue;
       const fb=regionAt(frX[k],frY[k]),A=fogA(d,fb.fog),ft=Math.min(T-1,(frUu[k]*T)|0),st=T/s2;
       let tp=(ys+.5-HF)*st+T*.5;
-      for(let y=ys;y<=ye;y++){const c=frameTex[((Math.floor(tp)&63)<<6)+ft];if(c)buf[y*W+x]=fg(c,side?192:256,A);tp+=st}
+      if(isDoor(frX[k],frY[k])){
+        const X=frX[k],Y=frY[k],B=Y&1?hostAt(P.x<X?(X>>1)-1:X>>1,(Y-1)>>1):hostAt((X-1)>>1,P.y<Y?(Y>>1)-1:Y>>1); // the side you're looking at
+        useFog(B);
+        const lit=Y&1?256:192,flip=(Y&1)?rx>0:ry<0,wt=flip?T-1-ft:ft,open=ft>=DL&&ft<DR,edge=ft>=DL-5&&ft<DR+5,DA=fogA(d,B.fog);
+        for(let y=ys;y<=ye;y++,tp+=st){
+          const v=Math.floor(tp)&63;if(open&&v>=DTOP)continue;
+          const eu=ft<DL?DL-ft:ft-DR+1,ev=DTOP-v,joint=eu>0&&ev>0&&eu===ev;
+          const c=edge&&v>=DTOP-5?(joint||((ft===DL-1||ft===DR)&&v>=DTOP)?rgb(190,190,186):rgb(246,246,240)):B.wall[(v<<6)+wt];
+          buf[y*W+x]=fg(c,lit,DA);
+        }
+        continue;
+      }
+      const X=frX[k],Y=frY[k],kind=isFrame(X,Y),lit=Y&1?256:192;
+      let B=fb,tex=kind===3?padFrame:frameTex,u=ft,tb=0,FA=A;
+      if(kind===2){
+        B=(roomAtCell(Y&1?(X>>1)-1:(X-1)>>1,Y&1?(Y-1)>>1:(Y>>1)-1)||roomAtCell(X>>1,Y>>1)).biome;
+        tex=archTex();tb=blurT(d);FA=fogA(d,B.fog);if((Y&1)?rx>0:ry<0)u=T-1-ft;
+      }
+      useFog(B);
+      for(let y=ys;y<=ye;y++){let c=tex[((Math.floor(tp)&63)<<6)+u];if(c){if(tb)c=mixc(c,B.wa,tb);buf[y*W+x]=fg(c,lit,FA)}tp+=st}
     }
   }
   ctx.putImageData(img,0,0);
@@ -1290,21 +1513,31 @@ rb.addEventListener('click',()=>{
 const vol=document.getElementById('vol');
 vol.addEventListener('input',()=>{volume=vol.value/100;if(MG)MG.gain.value=volume});
 // debug: walk to the nearest ...
-const WALK=[['brick','Red brick courtyard'],['red','Red halls'],['blue','Blue halls'],['green','Green halls'],['hedge','Hedge maze'],['corn','Corn maze'],['marble','Marble hall'],['padded','Padded cell'],['static','Static corridor']];
-const dws=document.getElementById('dws');
-for(const [key,label] of WALK){
-  const b=document.createElement('button');b.textContent=label;
-  b.addEventListener('click',()=>{
-    const cx=Math.floor(P.x/2),cy=Math.floor(P.y/2);
-    if(arrived(key)){dmsg('You are already in the '+label.toLowerCase());return}
-    const tg=findNearest(key,cx,cy);
-    if(!tg){dmsg('No '+label.toLowerCase()+' found nearby');return}
-    dmsg('');openPanel(null);setAuto('to',{key,label,x:tg.x,y:tg.y});updateAutoUI();
-  });
-  dws.appendChild(b);
+const WALK=[['Colorhalls',[['static','[REDACTED]'],['red','Pink'],['green','Pistachio'],['blue','Periwinkle']]],
+  ['Rooms',[['marble','Vapor'],['padded','Sanity']]],
+  ['Outdoors',[['brick','Brick wall'],['hedge','Hedge maze'],
+    ['Crop circles',['Round','Diamond','Square','Four petals','Cross'].map((t,i)=>['corn'+i,t])]]]];
+function walkMenu(items,box){
+  for(const [key,label] of items){
+    const b=document.createElement('button');box.appendChild(b);
+    if(Array.isArray(label)){ // a group: key is its title, label its entries
+      const sub=document.createElement('div');sub.className='sub';box.appendChild(sub);
+      b.innerHTML=key+' &#9656;';
+      b.addEventListener('click',()=>{const o=sub.classList.toggle('open');b.innerHTML=key+(o?' &#9662;':' &#9656;')});
+      walkMenu(label,sub);continue;
+    }
+    b.textContent=label;
+    b.addEventListener('click',()=>{
+      if(arrived(key)){dmsg('You are already there: '+label);return}
+      const tg=findNearest(key,Math.floor(P.x/2),Math.floor(P.y/2));
+      if(!tg){dmsg('No '+label+' found nearby');return}
+      dmsg('');openPanel(null);setAuto('to',{key,label,x:tg.x,y:tg.y});updateAutoUI();
+    });
+  }
 }
+walkMenu(WALK,document.getElementById('dws'));
 const toggleSub=(btn,sub,label)=>btn.addEventListener('click',()=>{const o=sub.classList.toggle('open');btn.innerHTML=label+(o?' &#9662;':' &#9656;')});
-toggleSub(document.getElementById('dw'),dws,'Walk to');
+toggleSub(document.getElementById('dw'),document.getElementById('dws'),'Walk to');
 toggleSub(document.getElementById('df'),document.getElementById('dfs'),'Fog');
 // debug: fog and run speed
 const fd=document.getElementById('fd'),fn=document.getElementById('fn'),fc=document.getElementById('fc');
