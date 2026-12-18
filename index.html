@@ -96,7 +96,7 @@ p{margin:0;color:var(--dim);text-align:center;font-size:14px}
 <label>Colour<input type="color" id="fc" value="#000000"></label>
 <button id="fr">Reset fog</button>
 </div>
-<label>Run speed <b id="rsv">5.5</b><input type="range" id="rs" min="2" max="16" step="0.5" value="5.5"></label>
+<label>Run speed <b id="rsv">2.0</b><input type="range" id="rs" min="2" max="16" step="0.5" value="2"></label>
 <label class="chk"><input type="checkbox" id="revall"> Show the whole map when it is opened</label>
 <div class="msg" id="dmsg"></div>
 </div>
@@ -241,6 +241,22 @@ function archTex(){return archCache||(archCache=mk((x,y)=>{
   if(d<23)return 0;
   const c=marbleWall[y*T+x],k=Math.abs(x-31.5)<5&&y<14?1.08:d<26?.72:1;
   return rgb((c&255)*k,((c>>8)&255)*k,((c>>16)&255)*k)}))}
+let padOutC=null; // outside of a padded cell's door: the green hall wall with white trim round the opening
+function padOutTex(){return padOutC||(padOutC=mk((x,y)=>{
+  const e=Math.min(x,T-1-x);
+  if(e>=8&&y>=12)return 0;
+  if((e>=4&&y>=8)||(y>=8&&e>=4)){ // trim band, 4px wide, mitred at the top corners
+    const trim=e<8||y<12;
+    if(trim){const k=(e===7&&y>=12)||(y===11&&e>=8)?.8:(e===4||y===8)?.9:1;return rgb(240*k,238*k,232*k)}
+  }
+  return GREEN.wall[y*T+x];
+}))}
+const padIn=mk((x,y)=>{ // inside: the opening is framed in quilted padding
+  const e=Math.min(x,T-1-x);
+  if(e>=8&&y>=12)return 0;
+  const c=padWall[y*T+x],k=((e===7&&y>=12)||(y===11&&e>=8))?.62:((e===6&&y>=12)||(y===10&&e>=8))?.85:1;
+  return rgb((c&255)*k,((c>>8)&255)*k,((c>>16)&255)*k);
+});
 const padFrame=mk((x,y)=>{ // heavy riveted steel frame
   const e=Math.min(x,T-1-x);
   if(e>=8&&y>=12)return 0;
@@ -271,8 +287,19 @@ const starCeil=(()=>{
   }
   return t})();
 for(const t of [hedgeWall,gravel,grassFloor])for(let i=0;i<t.length;i++){const c=t[i];t[i]=rgb((c&255)*.22,((c>>8)&255)*.3,((c>>16)&255)*.48)}
+// brick is the very end of sunset (a last violet-red glow, first stars) and the wheat is the first hint of dawn (deep blue, a faint rose);
+// both sit just either side of the hedge's night so the three blend into each other
+const SKY=new Set(); // regions whose sky blends into their neighbours (set once the biomes exist)
+const tintTex=(t,r,g,b)=>{for(let i=0;i<t.length;i++){const c=t[i];t[i]=rgb((c&255)*r,((c>>8)&255)*g,((c>>16)&255)*b)}};
+const dotSky=(base,n,seed,col)=>{const t=mkF((x,y)=>{const k=.94+.12*noise(x,y,seed);return rgb(base[0]*k,base[1]*k,base[2]*k)}),r=rngFor(seed,3,5);
+  for(let i=0;i<n;i++)t[((r()*FT)|0)*FT+((r()*FT)|0)]=rgb(col[0],col[1],col[2]);return t};
+const duskCeil=dotSky([58,34,84],7,121,[196,170,196]);
+const dawnCeil=dotSky([54,72,124],4,122,[214,206,226]);
+tintTex(BRICK.wall,.64,.46,.58);tintTex(turf,.34,.42,.56);
+tintTex(cornWall,.56,.6,.88);tintTex(cornFloor,.6,.62,.88);
+BRICK.ceil=duskCeil;BRICK.fc=[32,18,48];
 const HEDGE={fc:[9,7,26],key:'hedge',wall:hedgeWall,floor:gravel,ceil:starCeil,fog:7,step:2,col:'#4f9a45',indoor:false,run:5,straight:.45,loop:.02,longOK:1,grassEdge:true};
-const CORN={key:'corn',wall:cornWall,floor:cornFloor,ceil:skyCeil,fog:7,step:3,col:'#d6b84a',indoor:false,run:4,straight:.35,loop:.08};
+const CORN={fc:[26,32,66],key:'corn',wall:cornWall,floor:cornFloor,ceil:dawnCeil,fog:7,step:3,col:'#d6b84a',indoor:false,run:4,straight:.35,loop:.08};
 // padded cells and marble halls are rooms placed inside other biomes (see the world module), not areas of their own
 const PADDED={key:'padded',wall:padWall,floor:padFlat,ceil:padFlat,fog:16,step:3,col:'#e4dfd0',indoor:true};
 const MARBLE={key:'marble',wall:marbleWall,pil:marblePil,floor:hallFloor,ceil:marbleCeil,fog:14,step:0,col:'#f4f1ea',indoor:true};
@@ -314,7 +341,7 @@ function candidate(gx,gy){
   if(r()<.9){
     const x=Math.floor(gx*CSZ+r()*CSZ),y=Math.floor(gy*CSZ+r()*CSZ),t=r(),type=t<.3?'marble':t<.6?'padded':'corn',pri=r(),seed=Math.floor(r()*1e9);
     const n={id:gx+','+gy,gx,gy,type,x,y,pri,seed,acc:undefined,built:false,pocket:undefined,own:null,partners:null,routes:null};
-    if(type==='corn'){n.Rc=5+Math.floor(r()*10);n.rad=n.Rc+4;n.shape=Math.floor(r()*5)}
+    if(type==='corn'){n.Rc=12+Math.floor(r()*14);n.rad=n.Rc+4;n.shape=Math.floor(r()*5);n.sym=r()<.5?2:4}
     else{n.n=type==='marble'?(r()<.5?8:10):2+Math.floor(r()*6);n.rad=n.n/2;n.x0=x-(n.n>>1);n.y0=y-(n.n>>1);n.room=mkRoom(type,n.x0,n.y0,n.n)}
     if(Math.hypot(x,y)>=CLEAR+n.rad+6){c=n;allNodes.push(n)}
   }
@@ -755,6 +782,50 @@ function buildRoom(rm){
 }
 function setBit(x,y,b){const k=K(x,y);cells.set(k,(cells.get(k)||0)|b)}
 const HALLS=new Set([RED,GREEN,BLUE]);
+SKY.add(BRICK);SKY.add(HEDGE);SKY.add(CORN);
+// sky colour is a smooth gradient across brick (dusk), hedge (night) and wheat (dawn): each cell's tone is an average over its neighbourhood
+const skyT=new Map();
+function skyTone(cx,cy){
+  const k=K(cx,cy);let t=skyT.get(k);
+  if(t!==undefined)return t;
+  const c0=cellInfo(cx,cy);
+  if(c0.rm||!SKY.has(c0.host))t=null;
+  else{
+    let r=0,g=0,b=0,w=0;
+    for(let dx=-4;dx<=4;dx+=2)for(let dy=-4;dy<=4;dy+=2){
+      const c=cellInfo(cx+dx,cy+dy);if(c.rm||!SKY.has(c.host))continue;
+      const wt=1-Math.hypot(dx,dy)/6.5,ca=c.host.ca;r+=(ca&255)*wt;g+=((ca>>8)&255)*wt;b+=((ca>>16)&255)*wt;w+=wt;
+    }
+    t=[r/w,g/w,b/w];
+  }
+  skyT.set(k,t);return t;
+}
+let SR=1,SG=1,SB=1; // how much to scale this region's sky texture (and its fog) to get the blended colour at this spot
+function skyGrad(fx,fy,B){
+  const gx=fx*.5-.5,gy=fy*.5-.5,x0=Math.floor(gx),y0=Math.floor(gy),u=gx-x0,v=gy-y0,ca=B.ca,ar=ca&255,ag=(ca>>8)&255,ab=(ca>>16)&255;
+  let r=0,g=0,b=0;
+  for(let j=0;j<4;j++){const w=(j&1?u:1-u)*(j&2?v:1-v);if(!w)continue;const t=skyTone(x0+(j&1),y0+(j>>1));if(t){r+=t[0]*w;g+=t[1]*w;b+=t[2]*w}else{r+=ar*w;g+=ag*w;b+=ab*w}}
+  SR=r/ar;SG=g/ag;SB=b/ab;
+}
+// a hall's walls take the colour of the hall that runs along them: at a corner the walls beside the red part are red, the walls beside the blue part blue
+const faceC=new Map();
+function hallFace(B,tx,ty,side){
+  if(!HALLS.has(B))return B;
+  const cx=tx>>1,cy=ty>>1,ax=side?0:1,k=K(cx,cy)*2+ax;let h=faceC.get(k);
+  if(h===undefined){
+    h=null;
+    if(!cellInfo(cx,cy).rm){
+      const g=supGeom(Math.floor(cx/SUP),Math.floor(cy/SUP));let pri=9;
+      for(const r of g.routes)for(const sg of r.segs){
+        if(sg.key==='static'||cx<sg.x1||cx>sg.x2||cy<sg.y1||cy>sg.y2)continue;
+        if(ax?sg.y1===sg.y2:sg.x1===sg.x2)continue; // this piece does not run along the wall
+        if(HPRI[sg.key]<pri){pri=HPRI[sg.key];h=BYKEY[sg.key]}
+      }
+    }
+    faceC.set(k,h);
+  }
+  return h||B;
+}
 // does this colour's own hall run through the cell along the x axis (ax 0) or y axis (ax 1)?
 function runsAlong(x,y,ax){
   const g=supGeom(Math.floor(x/SUP),Math.floor(y/SUP)),k=cellInfo(x,y).host.key;
@@ -785,7 +856,7 @@ function buildRoute(r){
   for(const d of r.doors){ // side doors: open onto plain ground (or, for static ends, onto any hall)
     const ti=cellInfo(d.ox,d.oy);
     if(ti.struct&&!(ti.host&&ti.host.key!=='corn'&&!ti.rm&&!ti.cc&&r.segs[0].key==='static'))continue;
-    if(!cells.has(K(d.ox,d.oy))){cells.set(K(d.ox,d.oy),0);if(!ti.struct)active.push({x:d.ox,y:d.oy})}
+    if(!cells.has(K(d.ox,d.oy))){cells.set(K(d.ox,d.oy),0);if(!ti.struct)active.push({x:d.ox,y:d.oy,seed:1})}
     link(d.hx,d.hy,d.ox,d.oy);
   }
   // whatever crosses or touches this hall, and the other halls of the rooms it reaches, can be reached from here
@@ -809,17 +880,17 @@ function buildPendingNear(pcx,pcy){
 // crop circle maze with 4-fold rotational symmetry: a random maze in one quarter, copied round the centre by 90 degrees each time
 const patCache=new Map();
 function circlePattern(n){
-  const {Rc,seed}=n,key=n.id+','+seed,hit=patCache.get(key);if(hit)return hit;
+  const {Rc,seed}=n,SY=n.sym||4,key=n.id+','+seed+','+SY,hit=patCache.get(key);if(hit)return hit;
   const r=rngFor(seed,Rc,51),inDisc=(x,y)=>inShape(n,x,y);
   const D=[],inD=new Set(),dk=(x,y)=>x*256+y;
-  for(let x=1;x<=Rc;x++)for(let y=0;y<=Rc;y++)if(inDisc(x,y)){D.push([x,y]);inD.add(dk(x,y))}
-  const rot=(x,y,k)=>{for(let i=0;i<k;i++){const t=x;x=-y;y=t}return [x,y]};
+  for(let x=SY===4?1:-Rc;x<=Rc;x++)for(let y=0;y<=Rc;y++)if((SY===4||y>0||x>0)&&inDisc(x,y)){D.push([x,y]);inD.add(dk(x,y))} // one quarter, or one half for 2-fold symmetry
+  const rot=(x,y,k)=>{for(let i=0;i<k*(4/SY);i++){const t=x;x=-y;y=t}return [x,y]};
   const bits=new Map(),addE=(x1,y1,x2,y2)=>{
     const di=DIRS.findIndex(o=>o[0]===x2-x1&&o[1]===y2-y1);
     const k1=x1+','+y1,k2=x2+','+y2;
     bits.set(k1,(bits.get(k1)||0)|DIRS[di][2]);bits.set(k2,(bits.get(k2)||0)|DIRS[di][3]);
   };
-  const orbit=(x1,y1,x2,y2)=>{for(let k=0;k<4;k++){const a=rot(x1,y1,k),b=rot(x2,y2,k);addE(a[0],a[1],b[0],b[1])}};
+  const orbit=(x1,y1,x2,y2)=>{for(let k=0;k<SY;k++){const a=rot(x1,y1,k),b=rot(x2,y2,k);addE(a[0],a[1],b[0],b[1])}};
   // random spanning tree of one quarter (randomised Prim)
   const start=D[Math.floor(r()*D.length)],inT=new Set([dk(start[0],start[1])]),fr=[];
   const push=(x,y)=>{for(const o of DIRS){const nx=x+o[0],ny=y+o[1];if(inD.has(dk(nx,ny))&&!inT.has(dk(nx,ny)))fr.push([x,y,nx,ny])}};
@@ -829,16 +900,17 @@ function circlePattern(n){
     if(inT.has(dk(e[2],e[3])))continue;
     inT.add(dk(e[2],e[3]));orbit(e[0],e[1],e[2],e[3]);push(e[2],e[3]);
   }
-  orbit(0,0,1,0);                                       // the centre joins all four quarters
+  orbit(0,0,1,0);                                       // the centre joins the copies
   let made=0;                                           // two links between neighbouring quarters make the loops round the middle
-  for(let t=0;t<40&&made<2;t++){const x=2+Math.floor(r()*Math.max(1,Rc-2));if(inDisc(x,-1)&&inDisc(x,0)){orbit(x,0,x,-1);made++}}
+  for(let t=0;t<60&&made<(SY===2?4:2);t++){const x=2+Math.floor(r()*Math.max(1,Rc-2));if(inDisc(x,-1)&&inDisc(x,0)){orbit(x,0,x,-1);made++}}
   // clearings: open floor and sky, all radially symmetric
-  const p=Math.round(Rc*.6),q=Math.max(2,Math.round(Rc*.28)),d=Math.hypot;
+  const p=Math.round(Rc*.62),q=Math.max(3,Math.round(Rc*.3)),d=Math.hypot;
   const kinds=[(x,y)=>d(x,y)<=q+.5,                                                   // heart
     (x,y)=>Math.abs(d(x,y)-p)<=1,                                                     // ring
     (x,y)=>Math.min(d(Math.abs(x)-p,y),d(x,Math.abs(y)-p))<=q*.8+.3,                  // four satellites
     (x,y)=>d(Math.abs(x)-Math.round(p*.7),Math.abs(y)-Math.round(p*.7))<=q*.8+.3];    // four corners
-  const picks=r()<.15?[]:[kinds[Math.floor(r()*4)]];if(Rc>8&&r()<.6)picks.push(kinds[Math.floor(r()*4)]);
+  const picks=[kinds[0]];                                // always an empty circle in the middle, so the arms can never wind into a pinwheel
+  if(r()<.8)picks.push(kinds[1+Math.floor(r()*3)]);if(r()<.5)picks.push(kinds[1+Math.floor(r()*3)]);
   const open=new Set();
   for(let x=-Rc;x<=Rc;x++)for(let y=-Rc;y<=Rc;y++)if(inDisc(x,y)&&picks.some(f=>f(x,y)))open.add(x+','+y);
   for(const k of open){const [x,y]=k.split(',').map(Number);if(open.has((x+1)+','+y))addE(x,y,x+1,y);if(open.has(x+','+(y+1)))addE(x,y,x,y+1)}
@@ -857,7 +929,7 @@ function buildCircle(n){
     for(let i=0;i<k;i++){let t=gx;gx=-gy;gy=t;t=ox;ox=-oy;oy=t}
     const g={x:n.x+gx,y:n.y+gy},o={x:g.x+ox,y:g.y+oy},ti=cellInfo(o.x,o.y);
     if(ti.struct)continue;
-    if(!cells.has(K(o.x,o.y))){cells.set(K(o.x,o.y),0);active.push(o)}
+    if(!cells.has(K(o.x,o.y))){cells.set(K(o.x,o.y),0);o.seed=1;active.push(o)}
     link(g.x,g.y,o.x,o.y);
   }
 }
@@ -871,6 +943,29 @@ function roomy(x,y){
   return q.length>=4;
 }
 function freeDirs(c){const r=[],hedge=c!==tip&&cellBiome(c)===HEDGE;DIRS.forEach((o,di)=>{const x=c.x+o[0],y=c.y+o[1];if(!cells.has(K(x,y))&&allowed(c,di)&&(!hedge||roomy(x,y)))r.push(di)});return r}
+// one step of growth out of cell c; jr (optional) journals every change so a trial branch can be undone
+function extend(c,carry,jr){
+  const opts=freeDirs(c);if(!opts.length)return null;
+  const B=cellBiome(c),bits=cells.get(K(c.x,c.y));
+  const st=opts.filter(d=>bits&DIRS[(d+2)%4][2]),tn=opts.filter(d=>!st.includes(d));
+  const rp=a=>a[Math.floor(Math.random()*a.length)];
+  const di=st.length&&(!tn.length||Math.random()<(B===HEDGE&&carry?tipStraight:B.straight))?st[0]:rp(tn.length?tn:opts),o=DIRS[di];
+  if(!B.longOK&&straightBack(c.x,c.y,di)+2===LONG)longSpots.push({x:c.x+o[0],y:c.y+o[1]});
+  const nx=c.x+o[0],ny=c.y+o[1],ck=K(c.x,c.y),nk=K(nx,ny);
+  if(jr)jr.log.push([ck,cells.get(ck)],[nk,undefined]);
+  cells.set(ck,bits|o[2]);
+  cells.set(nk,o[3]);
+  const nc={x:nx,y:ny};active.push(nc);
+  const ci=cellInfo(nx,ny);
+  if(ci.door){if(jr)jr.side=true;for(const r of ci.door)buildRoute(r)} // reaching a hall's side door builds the hall
+  if(ci.gate){if(jr)jr.side=true;buildCircle(ci.gate)}                 // reaching a crop circle's gate builds the circle
+  if(Math.random()<B.loop){
+    const cand=[0,1,2,3].filter(e=>{const m=DIRS[e],qx=nx+m[0],qy=ny+m[1];return cells.has(K(qx,qy))&&!(cells.get(K(nx,ny))&m[2])&&!cellInfo(qx,qy).struct&&straightBack(nx,ny,e)+straightBack(qx,qy,(e+2)%4)+2<LONG});
+    if(cand.length){const m=DIRS[rp(cand)],qk=K(nx+m[0],ny+m[1]);if(jr)jr.log.push([nk,cells.get(nk)],[qk,cells.get(qk)]);cells.set(nk,cells.get(nk)|m[2]);cells.set(qk,cells.get(qk)|m[3])}
+  }
+  return nc;
+}
+const MINB=9; // a hedge branch must run at least this far or it is taken back: no little stubs
 function grow(pcx,pcy){
   const near=c=>Math.max(Math.abs(c.x-pcx),Math.abs(c.y-pcy))<=R;
   const free=freeDirs;
@@ -890,24 +985,22 @@ function grow(pcx,pcy){
     if(!el.length){failKey=kk;return false}
     pick=el[Math.floor(Math.random()*el.length)];
   }
-  const c=active[pick],opts=free(c),B=cellBiome(c),bits=cells.get(K(c.x,c.y));
-  const st=opts.filter(d=>bits&DIRS[(d+2)%4][2]),tn=opts.filter(d=>!st.includes(d));
-  const rp=a=>a[Math.floor(Math.random()*a.length)];
-  const di=st.length&&(!tn.length||Math.random()<(B===HEDGE&&carry?tipStraight:B.straight))?st[0]:rp(tn.length?tn:opts),o=DIRS[di];
-  if(!B.longOK&&straightBack(c.x,c.y,di)+2===LONG)longSpots.push({x:c.x+o[0],y:c.y+o[1]});
-  const nx=c.x+o[0],ny=c.y+o[1];
-  cells.set(K(c.x,c.y),bits|o[2]);
-  cells.set(K(nx,ny),o[3]);
-  active.push({x:nx,y:ny});
-  if(!carry){tipLeft=6+Math.floor(Math.random()**1.5*34);tipStraight=.1+Math.random()*.55}
-  tip=cellBiome({x:nx,y:ny})===HEDGE?active[active.length-1]:null;tipLeft--;
-  const ci=cellInfo(nx,ny);
-  if(ci.door)for(const r of ci.door)buildRoute(r); // reaching a hall's side door builds the hall
-  if(ci.gate)buildCircle(ci.gate);                 // reaching a crop circle's gate builds the circle
-  if(Math.random()<B.loop){
-    const cand=[0,1,2,3].filter(e=>{const m=DIRS[e],qx=nx+m[0],qy=ny+m[1];return cells.has(K(qx,qy))&&!(cells.get(K(nx,ny))&m[2])&&!cellInfo(qx,qy).struct&&straightBack(nx,ny,e)+straightBack(qx,qy,(e+2)%4)+2<LONG});
-    if(cand.length){const m=DIRS[rp(cand)];cells.set(K(nx,ny),cells.get(K(nx,ny))|m[2]);const qk=K(nx+m[0],ny+m[1]);cells.set(qk,cells.get(qk)|m[3])}
+  const c=active[pick],B=cellBiome(c);
+  if(B===HEDGE&&!carry&&!c.seed){
+    // hedge grows a whole branch at a time, as a trial: if it dies within MINB cells it is undone, so only long winding branches stay
+    if((c.tries|0)>=3){active.splice(pick,1);return true}
+    const mark=active.length,ls=longSpots.length,jr={log:[],side:false},lim=MINB+Math.floor(Math.random()**1.5*30);
+    let cur=c,len=0;tip=null;tipStraight=.1+Math.random()*.55;
+    while(len<lim){const nc=extend(cur,len>0,jr);if(!nc)break;len++;cur=nc;tip=nc;if(cellBiome(nc)!==HEDGE||!free(nc).length)break}
+    tip=null;tipLeft=0;
+    if(len>=MINB||(jr.side&&len>0)){failKey=null;return true}
+    for(let i=jr.log.length-1;i>=0;i--){const [k,v]=jr.log[i];if(v===undefined)cells.delete(k);else cells.set(k,v)}
+    active.length=mark;longSpots.length=ls;c.tries=(c.tries|0)+1;
+    return true;
   }
+  extend(c,carry,null);
+  if(!carry){tipLeft=6+Math.floor(Math.random()**1.5*34);tipStraight=.1+Math.random()*.55}
+  tip=cellBiome(active[active.length-1])===HEDGE?active[active.length-1]:null;tipLeft--;
   failKey=null;
   return true;
 }
@@ -964,7 +1057,7 @@ function move(nx,ny){
   if(doorBlock(nx,P.y)){const y=ease(P.y,nx-P.x);if(!hit(P.x,y,.22))P.y=y}
   if(doorBlock(P.x,ny)){const x=ease(P.x,ny-P.y);if(!hit(x,P.y,.22))P.x=x}if(!hit(nx,P.y,.22))P.x=nx;if(!hit(P.x,ny,.22))P.y=ny}
 
-const keys={};let showMap=true,bigMap=false,RUN=5.5;
+const keys={};let showMap=true,bigMap=false,RUN=2;
 const MOVE=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE']);
 addEventListener('keydown',e=>{
   if(e.target&&e.target.tagName==='INPUT'){if(e.code==='Escape')openPanel(null);return}
@@ -1169,7 +1262,17 @@ const FOG={dist:1,dens:1};
 let FR=0,FG=0,FB=0;
 let userFog=[0,0,0];
 function setFogColor(hex){const n=parseInt(hex.slice(1),16);userFog=[(n>>16)&255,(n>>8)&255,n&255]}
-function useFog(B){const c=B.fc||userFog;FR=c[0];FG=c[1];FB=c[2]}
+let VIEWB=null; // the region the player stands in
+const farFog=new Map();
+// whatever is on the other side of a vapor doorway is fogged by the air you are standing in, so doors never show through it:
+// a vapor room seen from outside takes the outside fog, and the outside seen from a vapor room takes a denser vapor fog
+const fogOf=B=>{
+  if(!VIEWB||(B.key==='marble')===(VIEWB.key==='marble'))return B;
+  if(VIEWB.key!=='marble')return VIEWB;
+  let f=farFog.get(VIEWB);if(!f)farFog.set(VIEWB,f={key:'marble',fc:VIEWB.fc,fog:VIEWB.fog*.4});
+  return f;
+};
+function useFog(B){const c=fogOf(B).fc||userFog;FR=c[0];FG=c[1];FB=c[2]}
 setFogColor('#000000');
 const fogA=(d,fog)=>{const a=d/(fog*FOG.dist)*FOG.dens,cap=FOG.dens>1?Math.min(1,.9+.1*(FOG.dens-1)):.9;return ((a<0?0:a>cap?cap:a)*256)|0};
 // light l (0..256) on colour c, then fog amount A (0..256)
@@ -1180,6 +1283,11 @@ const mixc=(c,a,t)=>{const s=256-t;return (255<<24)|(((((c>>16)&255)*s+((a>>16)&
 const blurT=d=>d<3?0:Math.min(256,((d-3)*22)|0);
 
 /* ---------- renderer ---------- */
+// are two cells joined by an opening? (the floor only blends across entrances, never through a wall)
+function openBetween(cx,cy,qx,qy){
+  const di=DIRS.findIndex(o=>o[0]===qx-cx&&o[1]===qy-cy);
+  return di>=0&&!!((cells.get(K(cx,cy))||0)&DIRS[di][2]);
+}
 const emFrame=new Map(); // per frame: which neighbours of a floor tile are walls (for grass along hedges)
 function edgeMask(tx,ty){
   const k=K(tx,ty);let m=emFrame.get(k);
@@ -1191,7 +1299,7 @@ function drawWall(x,yTop,yBot,ctop,tex,tx,d,light,B,avg,cap){
   const ys=Math.max(ctop,Math.ceil(yTop-.5)),ye=Math.min(H-1,Math.ceil(yBot-.5)-1);
   if(ye<ys)return;
   useFog(B);
-  const sc=H/d,st=T/sc,A=fogA(d,B.fog),tb=blurT(d);
+  const sc=H/d,st=T/sc,A=fogA(d,fogOf(B).fog),tb=blurT(d);
   let tp=(ys+.5-HF)*st+T*.5;
   for(let y=ys;y<=ye;y++){
     let row;
@@ -1209,19 +1317,21 @@ const frD=new Float64Array(8),frUu=new Float64Array(8),frC=new Int32Array(8),frX
 let frU=0;
 function frameHit(mx,my,rx,ry){
   let d;let off=isDoor(mx,my)?0:.5;
-  if(isFrame(mx,my)===2)off=(my&1?roomAtCell((mx>>1)-1,(my-1)>>1):roomAtCell((mx-1)>>1,(my>>1)-1))?0:1;
+  if(isFrame(mx,my)>=2)off=(my&1?roomAtCell((mx>>1)-1,(my-1)>>1):roomAtCell((mx-1)>>1,(my>>1)-1))?0:1;
   if(my&1){d=(mx+off-P.x)/rx;if(d<.02)return -1;const yy=P.y+d*ry;if(yy<my||yy>=my+1)return -1;frU=yy-my}
   else{d=(my+off-P.y)/ry;if(d<.02)return -1;const xx=P.x+d*rx;if(xx<mx||xx>=mx+1)return -1;frU=xx-mx}
   return d;
 }
-let creep=null; // brick with hedge growing in from the left (1), right (2) or both (3)
-function creepTex(m){
-  if(!creep)creep=[1,2,3].map(m=>mk((x,y)=>{
+const creeps=new Map(); // brick or wheat with hedge growing in from the left (1), right (2) or both (3)
+function creepTex(m,B){
+  let c=creeps.get(B);
+  if(!c)creeps.set(B,c=[1,2,3].map(m=>mk((x,y)=>{
     const j=(noise(x>>2,y>>2,96)-.5)*22+(noise(x,y,97)-.5)*8+(y/T)*10;
-    return ((m&1)&&x+8<j+14)||((m&2)&&T+7-x<j+14)?HEDGE.wall[y*T+x]:BRICK.wall[y*T+x]}));
-  return creep[m-1];
+    return ((m&1)&&x+8<j+14)||((m&2)&&T+7-x<j+14)?HEDGE.wall[y*T+x]:B.wall[y*T+x]})));
+  return c[m-1];
 }
 function render(){
+  VIEWB=regionAt(Math.floor(P.x),Math.floor(P.y));
   const dx=Math.cos(P.a),dy=Math.sin(P.a),L=.8,plx=-dy*L,ply=dx*L;
   const x0=dx-plx,y0=dy-ply,rdx=2*plx/W,rdy=2*ply/W;
   emFrame.clear();
@@ -1236,9 +1346,9 @@ function render(){
       if(rm&&fx>=rm.wx0&&fx<rm.wx1&&fy>=rm.wy0&&fy<rm.wy1)B=rm.biome;
       const i=((((fy+1e5)*48)|0)%FT)*FT+((((fx+1e5)*48)|0)%FT);
       let c=B.floor[i];
-      if(!rm&&(B===HEDGE||B===BRICK)){ // ragged, blended edge where the two meet
+      if(!rm&&(B===HEDGE||B===BRICK||B===CORN)){ // ragged, blended edge where the two meet
         const u=(fx*24)|0,v=(fy*24)|0,qx=Math.floor((fx+(noise(u,v,98)-.5)*1.1)*.5),qy=Math.floor((fy+(noise(u,v,99)-.5)*1.1)*.5);
-        if(qx!==cx||qy!==cy){const n=hostAt(qx,qy);if(n===HEDGE||n===BRICK)c=n.floor[i]}
+        if((qx!==cx||qy!==cy)&&openBetween(cx,cy,qx,qy)){const n=hostAt(qx,qy);if(n===HEDGE||n===BRICK||n===CORN)c=n.floor[i]}
       }
       if(B.grassEdge&&rd<14){
         const tx=Math.floor(fx),ty=Math.floor(fy),m=edgeMask(tx,ty);
@@ -1249,7 +1359,7 @@ function render(){
         }
       }
       if(tb)c=mixc(c,B.fa,tb);
-      useFog(B);buf[a+x]=fg(c,256,fogA(rd,B.fog));
+      useFog(B);buf[a+x]=fg(c,256,fogA(rd,fogOf(B).fog));
       fx+=sx;fy+=sy;
     }
   }
@@ -1267,7 +1377,9 @@ function render(){
       const i=((((fy+1e5)*48)|0)%FT)*FT+((((fx+1e5)*48)|0)%FT);
       let c=B.ceil[i];
       const tb=blurT(rd);if(tb)c=mixc(c,B.ca,tb);
-      useFog(B);buf[a+x]=fg(c,256,fogA(rd,B.fog));
+      useFog(B);
+      if(!rm&&SKY.has(B)){skyGrad(fx,fy,B);c=rgb((c&255)*SR,((c>>8)&255)*SG,((c>>16)&255)*SB);FR*=SR;FG*=SG;FB*=SB}
+      buf[a+x]=fg(c,256,fogA(rd,fogOf(B).fog));
     }
   }
   // walls, column by column. Each tile has a ceiling height; where it changes along the ray we draw the wall above a doorway (going down)
@@ -1298,27 +1410,27 @@ function render(){
       if(((mx^my)&1)&&nf<8&&isFrame(mx,my)){const d=frameHit(mx,my,rx,ry);if(d>0){frD[nf]=d;frUu[nf]=frU;frC[nf]=ctop;frX[nf]=mx;frY[nf]=my;nf++}}
     }
     const pd=Math.max(.05,side?sdy-ddy:sdx-ddx),sc=H/pd;
-    const B=regionAt(side?mx:mx-stx,side?my-sty:my);
+    const wtx=side?mx:mx-stx,wty=side?my-sty:my,B=hallFace(regionAt(wtx,wty),wtx,wty,side);
     let wx=side?P.x+pd*rx:P.y+pd*ry;wx-=Math.floor(wx);
     let tx=(wx*T)|0;if((!side&&rx>0)||(side&&ry<0))tx=T-1-tx;
     const col=B.pil&&isColumn(mx,my);
     let wt=B.wall;
-    if(B===BRICK){
+    if(B===BRICK||B===CORN){
       const ax=side?mx:mx-stx,ay=side?my-sty:my,h=(d)=>regionAt(ax+(side?d:0),ay+(side?0:d))===HEDGE;
       const flip=(!side&&rx>0)||(side&&ry<0),m=(h(flip?1:-1)?1:0)|(h(flip?-1:1)?2:0);
-      if(m)wt=creepTex(m);
+      if(m)wt=creepTex(m,B);
     }
     drawWall(x,HF-(ph-.5)*sc,HF+.5*sc,ctop,col?B.pil:wt,tx,pd,side?192:256,B,col?B.pa:B.wa,col?ph:0);
     for(let k=nf-1;k>=0;k--){
       const d=frD[k];if(d>=pd)continue;
       const s2=H/d,ys=Math.max(frC[k],Math.ceil(HF-.5*s2-.5)),ye=Math.min(H-1,Math.ceil(HF+.5*s2-.5)-1);
       if(ye<ys)continue;
-      const fb=regionAt(frX[k],frY[k]),A=fogA(d,fb.fog),ft=Math.min(T-1,(frUu[k]*T)|0),st=T/s2;
+      const fb=regionAt(frX[k],frY[k]),A=fogA(d,fogOf(fb).fog),ft=Math.min(T-1,(frUu[k]*T)|0),st=T/s2;
       let tp=(ys+.5-HF)*st+T*.5;
       if(isDoor(frX[k],frY[k])){
         const X=frX[k],Y=frY[k],B=Y&1?hostAt(P.x<X?(X>>1)-1:X>>1,(Y-1)>>1):hostAt((X-1)>>1,P.y<Y?(Y>>1)-1:Y>>1); // the side you're looking at
         useFog(B);
-        const lit=Y&1?256:192,flip=(Y&1)?rx>0:ry<0,wt=flip?T-1-ft:ft,open=ft>=DL&&ft<DR,edge=ft>=DL-5&&ft<DR+5,DA=fogA(d,B.fog);
+        const lit=Y&1?256:192,flip=(Y&1)?rx>0:ry<0,wt=flip?T-1-ft:ft,open=ft>=DL&&ft<DR,edge=ft>=DL-5&&ft<DR+5,DA=fogA(d,fogOf(B).fog);
         for(let y=ys;y<=ye;y++,tp+=st){
           const v=Math.floor(tp)&63;if(open&&v>=DTOP)continue;
           const eu=ft<DL?DL-ft:ft-DR+1,ev=DTOP-v,joint=eu>0&&ev>0&&eu===ev;
@@ -1329,9 +1441,13 @@ function render(){
       }
       const X=frX[k],Y=frY[k],kind=isFrame(X,Y),lit=Y&1?256:192;
       let B=fb,tex=kind===3?padFrame:frameTex,u=ft,tb=0,FA=A;
+      if(kind===3){ // outside: green wall and white trim; inside: padded frame
+        const rf=(Y&1?roomAtCell((X>>1)-1,(Y-1)>>1):roomAtCell((X-1)>>1,(Y>>1)-1))?1:0,pp=Y&1?P.x:P.y,pl=(Y&1?X:Y)+(rf?0:1);
+        tex=(rf?pp<pl:pp>pl)?padIn:padOutTex();
+      }
       if(kind===2){
         B=(roomAtCell(Y&1?(X>>1)-1:(X-1)>>1,Y&1?(Y-1)>>1:(Y>>1)-1)||roomAtCell(X>>1,Y>>1)).biome;
-        tex=archTex();tb=blurT(d);FA=fogA(d,B.fog);if((Y&1)?rx>0:ry<0)u=T-1-ft;
+        tex=archTex();tb=blurT(d);FA=fogA(d,fogOf(B).fog);if((Y&1)?rx>0:ry<0)u=T-1-ft;
       }
       useFog(B);
       for(let y=ys;y<=ye;y++){let c=tex[((Math.floor(tp)&63)<<6)+u];if(c){if(tb)c=mixc(c,B.wa,tb);buf[y*W+x]=fg(c,lit,FA)}tp+=st}
