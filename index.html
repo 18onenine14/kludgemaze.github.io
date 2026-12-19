@@ -64,13 +64,20 @@ button,input,select{font:inherit}
 .panel button.on{background:#e8dcc0;color:#2b241a}
 .panel .msg{font-size:13px;color:#e8c9a0;min-height:1.2em}
 p{margin:0;color:var(--dim);text-align:center;font-size:14px}
-.elev{position:absolute;right:8px;top:172px;width:113px;display:none;flex-direction:column;align-items:stretch;gap:8px;padding:8px;background:linear-gradient(#3a3d43,#26282c);border:2px solid #aab0b8;border-radius:4px;z-index:4;box-shadow:0 0 14px rgba(0,0,0,.6)}
+.elev{position:absolute;right:8px;top:172px;width:109px;display:none;flex-direction:column;align-items:center;gap:10px;padding:10px 8px;background:#2c2e34;border:2px solid;border-color:#d6dae0 #585c62 #585c62 #d6dae0;z-index:4;box-shadow:0 0 14px rgba(0,0,0,.6)}
 .elev.show{display:flex}
-.elev .eb{display:flex;justify-content:space-around}
-.elev .ed{text-align:center;font:700 22px/1 "Courier New",monospace;color:#ff4b32;background:#150a08;padding:6px;border:1px solid #000;text-shadow:0 0 6px rgba(255,75,50,.7);white-space:nowrap}
-.elev button{width:48px;height:48px;border-radius:50%;border:3px solid #c8ced6;background:#44464c;color:#e8eaee;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
-.elev button:hover:not(:disabled){background:#5a5d64}
-.elev button.lit{background:#ffd98a;color:#3a2a10;border-color:#fff0c8;box-shadow:0 0 12px #ffcf70}
+.elev .eb{display:flex;flex-direction:column;align-items:center;gap:10px}
+.elev .ed{width:100%;display:flex;align-items:center;justify-content:center;gap:5px;height:38px;color:#ff4b32;background:#180808;padding:0 4px;border:1px solid #0a0606;white-space:nowrap}
+.elev .ed{cursor:pointer}
+.elev .go{display:none;gap:4px;width:100%}
+.elev .go.show{display:flex}
+.elev .go input{flex:1;min-width:0;width:100%;height:28px;background:#180808;color:#ff8a70;border:1px solid #0a0606;font:700 14px/1 "Courier New",monospace;padding:0 4px;text-align:center}
+.elev .go button{width:38px;height:28px;border-radius:0;border:2px solid #ced3da;font-size:13px;font-weight:700;flex:none}
+.elev .ed svg{height:22px;width:auto;display:block}
+.elev .ed .ar{font:700 11px/1 sans-serif;text-shadow:0 0 6px rgba(255,75,50,.7)}
+.elev button{width:46px;height:46px;border-radius:50%;border:3px solid #ced3da;background:radial-gradient(circle at 50% 45%,#fae2aa,#d8b87c);color:#462c14;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.elev button:hover:not(:disabled){filter:brightness(1.08)}
+.elev button.lit{background:radial-gradient(circle at 50% 45%,#fff8e0,#ffd98a);border-color:#fff0c8;box-shadow:0 0 12px #ffcf70}
 .elev button:disabled{cursor:default}
 .stage.pnl .elev{display:none}
 </style>
@@ -81,7 +88,7 @@ p{margin:0;color:var(--dim);text-align:center;font-size:14px}
 <div class="mini ui" id="mini"><canvas id="m" width="21" height="21"></canvas><div class="cb"><span id="cox" title="X">0</span><span id="coy" title="Y">0</span></div></div>
 <canvas id="bm"></canvas>
 <div class="bmi ui" id="bmi"><div class="cb"><span id="bcx">0</span><span id="bcy">0</span></div><div class="cb"><span id="rc">1</span></div></div>
-<div class="elev ui" id="elev"><div class="ed" id="edisp">0</div><div class="eb"><button id="eup" aria-label="Up">&#9650;</button><button id="edn" aria-label="Down">&#9660;</button></div></div>
+<div class="elev ui" id="elev"><div class="ed" id="edisp" title="Pick a floor">0</div><div class="go" id="ego"><input id="egn" type="number" min="-99" max="99" step="1" placeholder="floor" aria-label="Go to floor"><button id="egb" aria-label="Go to that floor">Go</button></div><div class="eb"><button id="eup" aria-label="Up">&#9650;</button><button id="edn" aria-label="Down">&#9660;</button></div></div>
 <div class="lt ui" id="lt">
 <button id="menub">Menu</button>
 <button class="mapbtn" id="mb">Map</button>
@@ -339,7 +346,40 @@ const px_=(t,x,y,c)=>{x=Math.round(x);y=Math.round(y);if(x>=0&&x<T&&y>=0&&y<T)t[
 const DIG=['111101101101111','010110010010111','111001111100111','111001111001111','101101111001001','111100111001111','111100111101111','111001010010010','111101111101111','111101111001111'];
 function digit_(t,x0,y0,n,c,sc){const g=DIG[n];for(let j=0;j<5;j++)for(let i=0;i<3;i++)if(g[j*3+i]==='1')for(let a=0;a<sc;a++)for(let b=0;b<sc;b++)px_(t,x0+i*sc+a,y0+j*sc+b,c)}
 const steelK=(x,y,s)=>.88+.16*noise(x,0,s)+(noise(x>>1,y>>2,s+3)-.5)*.06;
-function steelTex(kind){
+// one sample of a panel button centred at (32,cy): a chrome ring, a dark gap, a cream cap and a centred arrow (null outside the button)
+function btnPix(qx,qy,cy,up){
+  const dx=qx-32,dy=qy-cy,d=Math.hypot(dx,dy);
+  if(d>6.6)return null;
+  if(d>5.5){const k=1.1-.3*((dx+dy)/9.3+.5);return [200*k,205*k,212*k]}
+  if(d>4.9)return [58,50,40];
+  const ay=up?dy:-dy; // arrow points toward -ay: tip at -2.7, base at +2.3, 6 wide at the base
+  if(ay>=-2.7&&ay<=2.3&&Math.abs(dx)<=(ay+2.7)/5*3)return [78,50,24];
+  const k=1.06-.2*d/4.9-.05*(dx+dy)/4.9;
+  return [252*k,228*k,176*k];
+}
+// the panel plate: brushed dark metal
+const plateCol=(x,y)=>{const b=.9+.22*noise(x>>3,y,216)+(noise(x,y>>1,217)-.5)*.05;return [46*b,48*b,54*b]};
+const SG7={0:'abcdef',1:'bc',2:'abdeg',3:'abcdg',4:'bcfg',5:'acdfg',6:'acdefg',7:'abc',8:'abcdefg',9:'abcdfg'};
+// the seven segments as hexagons in a 12x22 cell (the same shapes as the on-screen readout), drawn at half size and antialiased
+const SEGP={a:'2,0 10,0 11.5,1.5 10,3 2,3 .5,1.5',g:'2,9.5 10,9.5 11.5,11 10,12.5 2,12.5 .5,11',d:'2,19 10,19 11.5,20.5 10,22 2,22 .5,20.5',f:'1.5,1.5 3,3 3,9 1.5,10.5 0,9 0,3',e:'1.5,11.5 3,13 3,19 1.5,20.5 0,19 0,13',b:'10.5,1.5 12,3 12,9 10.5,10.5 9,9 9,3',c:'10.5,11.5 12,13 12,19 10.5,20.5 9,19 9,13'};
+const SEGPOLY={};for(const k in SEGP)SEGPOLY[k]=SEGP[k].split(' ').map(q=>q.split(',').map(Number));
+const inPoly=(pt,x,y)=>{let c=false;for(let i=0,j=pt.length-1;i<pt.length;j=i++){const a=pt[i],b=pt[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
+function seg7Display(t,n){ // three slots (sign, tens, units): lit segments bright, the rest faint, 4x4 supersampled
+  const a=Math.abs(n),sl=[n<0?'g':'',a>9?SG7[(a/10)|0]:'',SG7[a%10]],BG=[24,8,8],ON=[255,76,48],OFF=[54,17,13];
+  for(let y=12;y<24;y++)for(let x=21;x<44;x++){
+    let r=0,g=0,b=0;
+    for(let j=0;j<4;j++)for(let i=0;i<4;i++){
+      const qx=x+(i+.5)/4,qy=y+(j+.5)/4,s=Math.floor((qx-21)/8);let c=BG;
+      if(s>=0&&s<3){
+        const lx=(qx-21-s*8)*2,ly=(qy-12)*2;
+        if(lx>=0&&lx<=12)for(const k of (s?'abcdefg':'g'))if(inPoly(SEGPOLY[k],lx,ly)){c=sl[s].includes(k)?ON:OFF;break}
+      }
+      r+=c[0];g+=c[1];b+=c[2];
+    }
+    px_(t,x,y,rgb(r/16,g/16,b/16));
+  }
+}
+function steelTex(kind,num){
   const t=mk((x,y)=>{
     let k=steelK(x,y,201);
     if(x<2||x>61)k*=.7;else if(x===2||x===61)k*=1.12;
@@ -352,24 +392,44 @@ function steelTex(kind){
       const ed=x<10||x>53||y<8||y>50,g=.72+.28*(1-y/52)+((x+y*.6)%24<3?.14:0);
       return ed?rgb(72,76,82):rgb(118*g,152*g,166*g);
     }
-    if(kind===2&&x>=19&&x<=44&&y>=8&&y<=54){ // the button panel
-      if(x===19||y===8)return rgb(214,218,224);
-      if(x===44||y===54)return rgb(88,92,98);
-      if(x>=24&&x<=39&&y>=12&&y<=21)return rgb(22,8,8);
-      for(const cy of [31,44]){
-        const d=Math.hypot(x-31.5,y-cy);
-        if(d<=6.2){
-          if(d>4.6)return rgb(200,204,210);
-          const up=cy===31,w=up?(y-27)*.9:(48-y)*.9;
-          if(y>=27&&y<=48&&Math.abs(x-31.5)<=w&&(up?y<=34:y>=41))return rgb(70,44,20);
-          return rgb(255*(1-.25*d/5),222*(1-.25*d/5),150*(1-.25*d/5));
+    if(kind===2){
+      if(x>=16&&x<=47&&y>=6&&y<=57){ // the button panel: a bevelled plate, a red display, a groove, then two round buttons (up above down)
+        if(x===16||y===6)return rgb(220,224,230);
+        if(x===47||y===57)return rgb(80,84,90);
+        if(x===17||y===7)return rgb(126,130,138);
+        if(x===46||y===56)return rgb(26,28,32);
+        if(x>=19&&x<=44&&y>=10&&y<=25)return (x===19||y===10)?rgb(6,4,4):(x===44||y===25)?rgb(86,90,98):(x===20||y===11)?rgb(14,6,6):rgb(24,8,8);
+        if(y===26&&x>=18&&x<=45)return rgb(18,20,24);
+        if(y===27&&x>=18&&x<=45)return rgb(92,96,104);
+        for(const [sx,sy] of [[20,8.5],[43.5,8.5],[20,54.5],[43.5,54.5]]){ // four slotted screws
+          const dx=x+.5-sx,dy=y+.5-sy,d=Math.hypot(dx,dy);
+          if(d<=1.9){const sl=Math.abs(dx-dy)<.7,q=(sl?.45:1.08-.25*(dx+dy)/2.6);return rgb(176*q,180*q,188*q)}
+          if(d<=2.6)return rgb(22,24,28);
         }
+        // two round buttons, each a chrome ring round a cream cap with a dark arrow; 3x3 supersampled so the rims are smooth, with a small shadow
+        const PL=plateCol(x,y);
+        for(const [cy,up] of [[34,true],[48,false]]){
+          if(Math.abs(x+.5-32)>9||Math.abs(y+.5-cy)>9)continue;
+          let r=0,g=0,b=0;
+          for(let j=0;j<3;j++)for(let i=0;i<3;i++){
+            const qx=x+(i+.5)/3,qy=y+(j+.5)/3;
+            let q=btnPix(qx,qy,cy,up);
+            if(!q)q=Math.hypot(qx-32.9,qy-cy-1)<6.8?[PL[0]*.5,PL[1]*.5,PL[2]*.5]:PL;
+            r+=q[0];g+=q[1];b+=q[2];
+          }
+          return rgb(r/9,g/9,b/9);
+        }
+        return rgb(PL[0],PL[1],PL[2]);
       }
-      return rgb(44,46,52);
+      // the wall round the plate: a shadow on the right and below, a light edge on the left and above
+      if((x===48&&y>=6&&y<=58)||(y===58&&x>=16&&x<=48))k*=.55;
+      else if((x===15&&y>=5&&y<=57)||(y===5&&x>=15&&x<=47))k*=1.12;
     }
     return rgb(172*k,178*k,186*k);
   });
-  if(kind===2)digit_(t,29,12,0,rgb(255,72,44),2);
+  if(kind===2){ // the floor number on a seven-segment display (a minus sign for floors below the maze)
+    seg7Display(t,num|0);
+  }
   return t;
 }
 const ELDOOR=mk((x,y)=>{let k=steelK(x,y,205)*1.05;if(x===31||x===32)k*=.35;if(x===30||x===33)k*=1.15;if(y<2)k*=.5;if(y>=62)k*=.6;if(x<2||x>61)k*=.5;return rgb(176*k,182*k,190*k)});
@@ -535,6 +595,7 @@ const iksCeil=mkF((x,y)=>{
 /* ---------- the other level: biomes and generators ---------- */
 // Three kinds of region, 96 tiles square, each on its own lattice (6, 16 and 12 tiles) so the region edges always fall on a lattice line:
 // Backrooms (damp yellow rooms), Severance hallways (long pale corridors, offices and cubicles) and Infinite IKEA (showrooms, warehouse, checkouts).
+const SWEDEN_FROM=2; // Infinite IKEA only shows up on floors this far from the ground (2 and beyond, or -2 and below)
 const RS=96,B_CAR=0,B_BKR=1,B_SEV=2,B_IKP=3,B_IKS=4;
 const pk=(w,b,f)=>w|(b<<5)|((f||0)<<9);
 // GH: a wall you can walk through (drawn, but no collision). OB: an open floor tile with a 3D object standing on it (blocks you). GLW: the glass pane in Severance
@@ -552,7 +613,7 @@ const LB=[ELEV,
 function regionKind(L,rx,ry){
   const k=K(rx,ry);let v=L.rk.get(k);if(v!==undefined)return v;
   if(!rx&&!ry)v=1; // the elevator always opens into Severance
-  else{const r=hh(rx,ry,31,L.s);v=L.f>0?(r<.15?0:r<.7?1:2):(r<.55?0:r<.7?1:2)}
+  else{const r=hh(rx,ry,31,L.s);const sw=Math.abs(L.f)>=SWEDEN_FROM;v=L.f>0?(r<.15?0:r<.7||!sw?1:2):(r<.55?0:r<.7?1:sw?2:0)}
   L.rk.set(k,v);return v;
 }
 const regionWall=(L,tx,ty)=>pk(1,[B_BKR,B_SEV,B_IKP][regionKind(L,Math.floor(tx/RS),Math.floor(ty/RS))],0);
@@ -1809,7 +1870,7 @@ function drawSprites(){
   list.sort((a,b)=>b.tz-a.tz);
   for(const {p,b} of list)drawPlant(p,b);
 }
-function hit(x,y,r){return (!auto&&plantBlock(x,y))||doorBlock(x,y)||wall(Math.floor(x-r),Math.floor(y-r))||wall(Math.floor(x+r),Math.floor(y-r))||wall(Math.floor(x-r),Math.floor(y+r))||wall(Math.floor(x+r),Math.floor(y+r))}
+function hit(x,y,r){return (!auto&&(plantBlock(x,y)||lampBlock(x,y,r)))||doorBlock(x,y)||wall(Math.floor(x-r),Math.floor(y-r))||wall(Math.floor(x+r),Math.floor(y-r))||wall(Math.floor(x-r),Math.floor(y+r))||wall(Math.floor(x+r),Math.floor(y+r))}
 function move(nx,ny){
   // ease toward the middle of a doorway instead of snagging on its frame
   const ease=(v,by)=>{const c=Math.floor(v)+.5;return v+Math.sign(c-v)*Math.min(Math.abs(c-v),Math.abs(by))};
@@ -2088,7 +2149,7 @@ function edgeMask(tx,ty){
   return m;
 }
 // draw a vertical wall span for column x. yTop/yBot are the unclipped screen heights of the span at distance d; ctop is the first row still visible
-function drawWall(x,yTop,yBot,ctop,tex,tx,d,light,B,avg,cap){
+function drawWall(x,yTop,yBot,ctop,tex,tx,d,light,B,avg,cap,lamp){
   const ys=Math.max(ctop,Math.ceil(yTop-.5)),ye=Math.min(H-1,Math.ceil(yBot-.5)-1);
   if(ye<ys)return;
   useFog(B);
@@ -2102,6 +2163,7 @@ function drawWall(x,yTop,yBot,ctop,tex,tx,d,light,B,avg,cap){
     }else row=Math.floor(tp)&63;
     let c=tex[(row<<6)+tx];
     if(tb)c=mixc(c,avg,tb);
+    if(lamp){const k=lampK(LHX,LHY,.5+(HF-(y+.5))/sc);if(k>.01)c=warmC(c,k)}
     buf[y*W+x]=fg(c,light,VH?vfA(B,A,.5+(HF-(y+.5))/sc):A);tp+=st;
   }
 }
@@ -2130,7 +2192,7 @@ function render(){
   {const vr=cellInfo(Math.floor(P.x/2),Math.floor(P.y/2)).rm;VH=vr&&vr.kind==='marble'?vr.h:0}
   const dx=Math.cos(P.a),dy=Math.sin(P.a),L=.8,plx=-dy*L,ply=dx*L;
   const x0=dx-plx,y0=dy-ply,rdx=2*plx/W,rdy=2*ply/W;
-  emFrame.clear();
+  emFrame.clear();updateLamps();
   // floor: every row from the horizon down, sampled at the row's centre so no row is left unpainted
   for(let y=HF;y<H;y++){
     const rd=HF/(y+.5-HF),sx=rd*rdx,sy=rd*rdy,tb=blurT(rd),a=y*W;
@@ -2155,6 +2217,7 @@ function render(){
         }
       }
       if(tb)c=mixc(c,B.fa,tb);
+      if(NL){const k=lampK(fx,fy,0);if(k>.01)c=warmC(c,k)}
       useFog(B);buf[a+x]=fg(c,256,vfA(B,fogA(rd,fogOf(B).fog),0));
       fx+=sx;fy+=sy;
     }
@@ -2203,7 +2266,7 @@ function render(){
         if(h<ph){
           const B=regionAt(side?mx:mx-stx,side?my-sty:my);
           let wx=side?P.x+dp*rx:P.y+dp*ry;wx-=Math.floor(wx);
-          let tx=(wx*T)|0;if((!side&&rx>0)||(side&&ry<0))tx=T-1-tx;
+          let tx=(wx*T)|0;if((!side&&rx<0)||(side&&ry>0))tx=T-1-tx;
           drawWall(x,ytp,ytl,ctop,B.wall,tx,dp,side?192:256,B,B.wa);
           ctop=Math.max(ctop,Math.ceil(ytl-.5));
         }else ctop=Math.max(ctop,Math.ceil(ytp-.5));
@@ -2215,7 +2278,7 @@ function render(){
     zb[x]=pd;
     const wtx=side?mx:mx-stx,wty=side?my-sty:my,B=hallFace(regionAt(wtx,wty),wtx,wty,side);
     let wx=side?P.x+pd*rx:P.y+pd*ry;wx-=Math.floor(wx);
-    let tx=(wx*T)|0;if((!side&&rx>0)||(side&&ry<0))tx=T-1-tx;
+    let tx=(wx*T)|0;if((!side&&rx<0)||(side&&ry>0))tx=T-1-tx;
     const col=B.pil&&isColumn(mx,my);
     let wt=B.wall;
     if(B===ELEV)wt=elevFace(wtx,wty,mx,my);
@@ -2223,10 +2286,11 @@ function render(){
       // hedge creeps onto the end of a brick wall only where the next wall along the same line really shows hedge (its own face, judged by the floor in front of it) right next to this tile
       const faceHedge=(x1,y1)=>wall(x1,y1)&&!wall(side?x1:x1-stx,side?y1-sty:y1)&&regionAt(side?x1:x1-stx,side?y1-sty:y1)===HEDGE;
       const h=(d)=>{const x1=mx+(side?d:0),y1=my+(side?0:d);if(!wall(x1,y1))return regionAt(x1,y1)===HEDGE; /* the wall ends at a corner and its side face looks onto hedge */if(faceHedge(x1,y1))return true;return false};
-      const flip=(!side&&rx>0)||(side&&ry<0),m=(h(flip?1:-1)?1:0)|(h(flip?-1:1)?2:0);
+      const flip=(!side&&rx<0)||(side&&ry>0),m=(h(flip?1:-1)?1:0)|(h(flip?-1:1)?2:0);
       if(m)wt=creepTex(m,B);
     }
-    drawWall(x,HF-(ph-.5)*sc,HF+.5*sc,ctop,col?B.pil:wt,tx,pd,side?192:256,B,col?B.pa:B.wa,col?ph:0);
+    LHX=P.x+pd*rx;LHY=P.y+pd*ry;
+    drawWall(x,HF-(ph-.5)*sc,HF+.5*sc,ctop,col?B.pil:wt,tx,pd,side?192:256,B,col?B.pa:B.wa,col?ph:0,NL>0);
     for(const c of NCARS)carDoor(x,c,rx,ry,pd);
     for(let k=nf-1;k>=0;k--){
       const d=frD[k];if(d>=pd)continue;
@@ -2237,7 +2301,7 @@ function render(){
       if(isDoor(frX[k],frY[k])){
         const X=frX[k],Y=frY[k],B=Y&1?hostAt(P.x<X?(X>>1)-1:X>>1,(Y-1)>>1):hostAt((X-1)>>1,P.y<Y?(Y>>1)-1:Y>>1); // the side you're looking at
         useFog(B);
-        const lit=Y&1?256:192,flip=(Y&1)?rx>0:ry<0,wt=flip?T-1-ft:ft,open=ft>=DL&&ft<DR,edge=ft>=DL-5&&ft<DR+5,DA=fogA(d,fogOf(B).fog);
+        const lit=Y&1?256:192,flip=(Y&1)?rx<0:ry>0,wt=flip?T-1-ft:ft,open=ft>=DL&&ft<DR,edge=ft>=DL-5&&ft<DR+5,DA=fogA(d,fogOf(B).fog);
         for(let y=ys;y<=ye;y++,tp+=st){
           const v=Math.floor(tp)&63;if(open&&v>=DTOP)continue;
           const eu=ft<DL?DL-ft:ft-DR+1,ev=DTOP-v,joint=eu>0&&ev>0&&eu===ev;
@@ -2261,6 +2325,7 @@ function render(){
     }
   }
   drawSprites();
+  drawLamps();
   ctx.putImageData(img,0,SHK);
 }
 // 0 = not shown, 1 = explored, 2 = unexplored exit (drawn faded); matches the full map
@@ -2441,7 +2506,7 @@ vol.addEventListener('input',()=>{volume=vol.value/100;if(MG)MG.gain.value=volum
 // debug: walk to the nearest ...
 const WALK=[['Colorhalls',[['static','[REDACTED]'],['red','Pink'],['green','Pistachio'],['blue','Periwinkle']]],
   ['Rooms',[['marble','Vapor'],['padded','Sanity']]],
-  ['Other level',[['elev','Elevator'],['bkr','Backrooms'],['sev','Severance halls'],['ike','Infinite IKEA']]],
+  ['Other level',[['elev','Elevator'],['bkr','Yellow office'],['sev','Green office'],['ike','Sweden']]],
   ['Outdoors',[['elev','Elevator'],['brick','Brick wall'],['hedge','Hedge maze'],
     ['Crop circles',['Round','Diamond','Square','Four petals','Cross'].map((t,i)=>['corn'+i,t])]]]];
 function walkMenu(items,box){
@@ -2459,11 +2524,12 @@ function walkMenu(items,box){
       if(LV){
         if(!LK.includes(k)&&k!=='elev'){dmsg('That is only in the maze: '+label);return}
         const qx=Math.floor(P.x),qy=Math.floor(P.y);
+        if(k==='ike'&&Math.abs(floorNo)<SWEDEN_FROM){dmsg('Sweden starts on floor '+SWEDEN_FROM+' (or -'+SWEDEN_FROM+') and beyond');return}
         if(lvIsGoal(k,qx,qy,LV)){dmsg('You are already there: '+label);return}
         if(!lvBfs(LV,qx,qy,k,60000).length){dmsg('No '+label+' found nearby');return}
         dmsg('');openPanel(null);setAuto('to',{key:k,label:lab});updateAutoUI();return;
       }
-      if(LK.includes(k)){k='elev';lab='Elevator (the way to '+label+')'}
+      if(LK.includes(k)){k='elev';lab='Elevator (the way to '+label+(key==='ike'?', floor '+SWEDEN_FROM+' or beyond':'')+')'}
       if(arrived(k)){dmsg('You are already there: '+lab);return}
       const tg=findNearest(k,Math.floor(P.x/2),Math.floor(P.y/2));
       if(!tg){dmsg('No '+lab+' found nearby');return}
@@ -2514,11 +2580,15 @@ function refreshElev(){
     (ENS=ENS||new Set()).add(K(c.cx,c.cy));NCARS.push(c);
   }
 }
+// the number on the button panel is the floor you are on (or heading to, once the ride is half done): one texture per number
+const elPanels=new Map();
+function elevNum(){return E.phase!=='idle'&&((E.phase==='riding'&&E.t>E.ride*.5)||E.phase==='opening')?E.dest:floorNo}
+function elevPanelTex(){const n=elevNum();let t=elPanels.get(n);if(!t){t=steelTex(2,n);elPanels.set(n,t)}return t}
 function elevFace(wx,wy,mx,my){
   const c=curCarAt(wx,wy);if(!c)return ELEV.walls[0];
   const vx=mx-wx,vy=my-wy;
   if(vx===c.fx&&vy===c.fy)return ELEV.walls[3];
-  if(vx===-c.fy&&vy===c.fx)return ELEV.walls[2];
+  if(vx===-c.fy&&vy===c.fx)return elevPanelTex();
   return ELEV.walls[1];
 }
 // the sliding doors: a thin plane through the middle of the doorway tile; the leaves part from the centre
@@ -2545,14 +2615,16 @@ function carOfPlayer(){
   if(tx&ty&1){const cx=tx>>1,cy=ty>>1;if(cellInfo(cx,cy).elev)return elevCarOf(cx,cy)}
   return null;
 }
-function ride(dir){
+function rideTo(d){ // any floor from -99 to 99: each number is its own maze, built the first time you arrive
   if(E.phase!=='idle')return;
-  const c=carOfPlayer();if(!c||Math.abs(floorNo+dir)>99)return;
+  d=Math.round(d);if(!isFinite(d)||d===floorNo||Math.abs(d)>99)return;
+  const c=carOfPlayer();if(!c)return;
   setAuto(null);
   if(!LV)mazeCar=c;
-  E.car=c;E.from=floorNo;E.dest=floorNo+dir;E.phase='closing';E.t=0;E.door=0;
+  E.car=c;E.from=floorNo;E.dest=d;E.phase='closing';E.t=0;E.door=0;
   elevSound('close');
 }
+const ride=dir=>rideTo(floorNo+dir);
 function placeInCar(c){P.x=c.cx+.5;P.y=c.cy+.5;P.a=Math.atan2(-c.fy,-c.fx)}
 function arrive(){
   const d=E.dest;
@@ -2636,7 +2708,7 @@ function drawGlass(x,d,side,rx,ry){
   const sc=H/d,ys=Math.max(0,Math.ceil(HF-.5*sc-.5)),ye=Math.min(H-1,Math.ceil(HF+.5*sc-.5)-1);
   if(ye<ys)return;
   let wx=side?P.x+d*rx:P.y+d*ry;wx-=Math.floor(wx);
-  let tx=(wx*T)|0;if((!side&&rx>0)||(side&&ry<0))tx=T-1-tx;
+  let tx=(wx*T)|0;if((!side&&rx<0)||(side&&ry>0))tx=T-1-tx;
   useFog(VIEWB);
   const A=fogA(d,VIEWB.fog),st=T/sc,light=side?192:256;
   let tp=(ys+.5-HF)*st+T*.5;
@@ -2649,10 +2721,74 @@ function drawGlass(x,d,side,rx,ry){
     buf[y*W+x]=(255<<24)|((((((s>>16)&255)*a+((dd>>16)&255)*ia)/255)|0)<<16)|((((((s>>8)&255)*a+((dd>>8)&255)*ia)/255)|0)<<8)|((((s&255)*a+(dd&255)*ia)/255)|0);
   }
 }
+
+/* ---------- lamp posts in the hedge maze ---------- */
+// every so often (at random) a cell of the hedge maze has a lamp post standing against one of its walls, giving off a warm light
+const LAMP_R=4.4,LAMPS=[];let NL=0,LHX=0,LHY=0;
+const LDX=[0,1,0,-1],LDY=[-1,0,1,0];
+const lampBoxes=(x,y)=>{const bx=(h,z0,z1,c,em)=>({x0:x-h,x1:x+h,y0:y-h,y1:y+h,z0,z1,c,em});return [
+  bx(.06,0,.05,rgb(38,40,44)),bx(.022,.05,.7,rgb(50,54,58)),bx(.04,.6,.66,rgb(38,40,44)),
+  bx(.07,.7,.84,rgb(255,224,150),true),bx(.095,.84,.88,rgb(38,40,44)),bx(.02,.88,.93,rgb(38,40,44))]};
+function updateLamps(){
+  LAMPS.length=0;
+  if(LV){NL=0;return}
+  const pcx=Math.floor(P.x/2),pcy=Math.floor(P.y/2),R=7;
+  for(let cy=pcy-R;cy<=pcy+R;cy++)for(let cx=pcx-R;cx<=pcx+R;cx++){
+    if(noise(cx,cy,311)>=.075)continue;
+    const ci=cellInfo(cx,cy);if(ci.host!==HEDGE||ci.rm||ci.elev)continue;
+    const tx=2*cx+1,ty=2*cy+1;if(wall(tx,ty))continue;
+    const s0=(noise(cx,cy,312)*4)|0;let d=-1;
+    for(let i=0;i<4;i++){const q=(s0+i)&3;if(wall(tx+LDX[q],ty+LDY[q])){d=q;break}}
+    if(d<0)continue; // no wall to stand against
+    const x=tx+.5+LDX[d]*.3,y=ty+.5+LDY[d]*.3;
+    LAMPS.push({x,y,boxes:lampBoxes(x,y),bx0:x-.1,bx1:x+.1,by0:y-.1,by1:y+.1,B:HEDGE,tz:0});
+  }
+  NL=LAMPS.length;
+}
+const lampBlock=(x,y,r)=>{if(LV)return false;for(const l of LAMPS)if(Math.hypot(x-l.x,y-l.y)<r+.08)return true;return false};
+// warm light on a colour at a point on the ground (z=0) or on a wall; k is 0 (none) to 1 (right under the lamp)
+function warmC(c,k){
+  const k2=k*k,r=c&255,g=(c>>8)&255,b=(c>>16)&255;
+  return (255<<24)|(Math.min(255,b*(1+1.2*k)+18*k2)<<16)|(Math.min(255,g*(1+2.6*k)+70*k2)<<8)|Math.min(255,r*(1+3.2*k)+112*k2);
+}
+function lampK(x,y,z){ // total light at world point (x,y) at height z
+  let k=0;
+  for(let i=0;i<NL;i++){
+    const l=LAMPS[i],ax=x-l.x,ay=y-l.y,d2=ax*ax+ay*ay+(z-.79)*(z-.79);
+    if(d2<LAMP_R*LAMP_R){const q=1-Math.sqrt(d2)/LAMP_R;k+=q*q}
+  }
+  return k>1?1:k;
+}
+function drawLamps(){
+  if(!NL)return;
+  const dx=Math.cos(P.a),dy=Math.sin(P.a),lw=.8,plx=-dy*lw,ply=dx*lw,list=[];
+  for(const l of LAMPS){
+    const sx=l.x-P.x,sy=l.y-P.y,tz=sx*dx+sy*dy;
+    if(tz<-1||tz>24||Math.abs(-sx*dy+sy*dx)>lw*Math.max(tz,0)+2)continue;
+    l.tz=tz;list.push(l);
+  }
+  if(!list.length)return;
+  for(let x=0;x<W;x++){const z=zb[x];for(let y=0;y<H;y++)dz[y*W+x]=z}
+  list.sort((a,b)=>b.tz-a.tz);
+  for(const l of list){
+    drawObj(l);
+    // a soft halo round the lantern wherever nothing nearer is in the way
+    const sx=l.x-P.x,sy=l.y-P.y,tz=l.tz;if(tz<.25)continue;
+    const cxr=(sx*plx+sy*ply)/(lw*lw)/tz,xc=(cxr+1)*.5*W,yc=HF-(.77-.5)*H/tz,rad=Math.min(90,.55*H/tz);
+    const warm=rgb(255,196,112);
+    for(let y=Math.max(0,Math.floor(yc-rad));y<=Math.min(H-1,Math.ceil(yc+rad));y++)for(let x=Math.max(0,Math.floor(xc-rad));x<=Math.min(W-1,Math.ceil(xc+rad));x++){
+      const di=y*W+x;if(dz[di]<tz-.12)continue;
+      const r=Math.hypot(x+.5-xc,y+.5-yc)/rad;if(r>=1)continue;
+      const a=(1-r)*(1-r)*.5;
+      buf[di]=mixc(buf[di],warm,(a*256)|0);
+    }
+  }
+}
+const dz=new Float32Array(W*H); // depth of what is drawn at each pixel of the level view, so the parts of the furniture sort themselves
 const oT=new Float64Array(40),oF=new Float64Array(40),oI=new Int32Array(40),oX=new Uint8Array(40);
 // one 3D object: per screen column, find which boxes the ray crosses, then draw far to near (side face, then the top face if it is below eye level)
 function drawObj(o){
-  const dx=Math.cos(P.a),dy=Math.sin(P.a),lw=.8,plx=-dy*lw,ply=dx*lw,bs=o.boxes,nb=Math.min(bs.length,40),fb=VIEWB.fog;
+  const dx=Math.cos(P.a),dy=Math.sin(P.a),lw=.8,plx=-dy*lw,ply=dx*lw,bs=o.boxes,nb=Math.min(bs.length,40),FB0=o.B||VIEWB,fb=fogOf(FB0).fog;
   let lo=1e9,hi=-1e9,behind=false;
   for(const [cx,cy] of [[o.bx0,o.by0],[o.bx1,o.by0],[o.bx0,o.by1],[o.bx1,o.by1]]){
     const sx=cx-P.x,sy=cy-P.y,tz=sx*dx+sy*dy;
@@ -2661,7 +2797,7 @@ function drawObj(o){
   }
   let xa=0,xb=W-1;
   if(!behind){xa=Math.max(0,Math.floor((lo+1)*.5*W)-1);xb=Math.min(W-1,Math.ceil((hi+1)*.5*W)+1);if(xa>xb)return}
-  useFog(VIEWB);
+  useFog(FB0);
   for(let x=xa;x<=xb;x++){
     const cxr=2*x/W-1;let rx=dx+plx*cxr,ry=dy+ply*cxr;if(!rx)rx=1e-9;if(!ry)ry=1e-9;
     const zx=zb[x];let n=0;
@@ -2676,22 +2812,32 @@ function drawObj(o){
     for(let i=1;i<n;i++){const t=oT[i],f=oF[i],q=oI[i],xx=oX[i];let j=i-1;while(j>=0&&oT[j]<t){oT[j+1]=oT[j];oF[j+1]=oF[j];oI[j+1]=oI[j];oX[j+1]=oX[j];j--}oT[j+1]=t;oF[j+1]=f;oI[j+1]=q;oX[j+1]=xx}
     for(let k=0;k<n;k++){
       const b=bs[oI[k]],t0=Math.max(oT[k],.03),tf=Math.min(oF[k],zx),xf=oX[k];
-      const A=fogA(t0,fb),sc=H/t0,ytop=HF-(b.z1-.5)*sc,ybot=HF-(b.z0-.5)*sc;
+      const A=b.em?fogA(t0,fb)>>1:fogA(t0,fb),sc=H/t0,ytop=HF-(b.z1-.5)*sc,ybot=HF-(b.z0-.5)*sc;
       const hx=P.x+t0*rx,hy=P.y+t0*ry,u=xf?(hy-b.y0)/(b.y1-b.y0):(hx-b.x0)/(b.x1-b.x0),wu=xf?hy:hx;
-      const lit=(xf?232:176)*((u<.04||u>.96)?.86:1)|0;
+      const lit=b.em?256:(xf?232:176)*((u<.04||u>.96)?.86:1)|0;
       const ys=Math.max(0,Math.ceil(ytop-.5)),ye=Math.min(H-1,Math.ceil(ybot-.5)-1);
       let tx=Math.min(T-1,Math.max(0,(u*T)|0));if(xf?rx<0:ry>0)tx=T-1-tx;
       for(let y=ys;y<=ye;y++){
         let c=b.c;
-        if(b.tex)c=b.tex[Math.min(T-1,(((y+.5-ytop)/(ybot-ytop))*T)|0)*T+tx];
+        if(b.tex&&(xf?b.y1-b.y0>=b.x1-b.x0:b.x1-b.x0>=b.y1-b.y0))c=b.tex[Math.min(T-1,(((y+.5-ytop)/(ybot-ytop))*T)|0)*T+tx]; // a printed face is only the broad one: the thin edge of a sign stays plain
         else if(b.st&&(Math.floor(wu/b.st)&1))c=b.c2;
-        buf[y*W+x]=fg(c,lit,A);
+        const di=y*W+x;if(t0>dz[di])continue;dz[di]=t0;
+        buf[di]=fg(c,lit,A);
       }
       if(b.z1<.49){
         const yf=Math.max(0,Math.ceil(HF+(.5-b.z1)*H/tf-.5)),yn=Math.min(H-1,Math.ceil(ytop-.5)-1);
         for(let y=yf;y<=yn;y++){
-          const t=(.5-b.z1)*H/(y+.5-HF),px=P.x+t*rx,py=P.y+t*ry,m=Math.min(px-b.x0,b.x1-px,py-b.y0,b.y1-py);
-          buf[y*W+x]=fg(b.st&&(Math.floor(px/b.st)&1)?b.c2:b.c,m<.03?214:256,fogA(t,fb));
+          const t=(.5-b.z1)*H/(y+.5-HF),px=P.x+t*rx,py=P.y+t*ry,m=Math.min(px-b.x0,b.x1-px,py-b.y0,b.y1-py),di=y*W+x;
+          if(t>dz[di])continue;dz[di]=t;
+          buf[di]=fg(b.st&&(Math.floor(px/b.st)&1)?b.c2:b.c,m<.03?214:256,fogA(t,fb));
+        }
+      }
+      if(b.z0>.51){ // a box above eye level: its underside, so you do not see straight up through shelves, cabinets and signs
+        const ya=Math.max(0,Math.ceil(ybot-.5)),yb=Math.min(HF-1,Math.ceil(HF-(b.z0-.5)*H/tf-.5)-1);
+        for(let y=ya;y<=yb;y++){
+          const t=(b.z0-.5)*H/(HF-(y+.5)),px=P.x+t*rx,py=P.y+t*ry,m=Math.min(px-b.x0,b.x1-px,py-b.y0,b.y1-py),di=y*W+x;
+          if(t>dz[di])continue;dz[di]=t;
+          buf[di]=fg(b.st&&(Math.floor(px/b.st)&1)?b.c2:b.c,m<.03?110:150,fogA(t,fb));
         }
       }
     }
@@ -2711,6 +2857,7 @@ function drawLvSprites(){
       list.push({o,tz});
     }
   }
+  for(let x=0;x<W;x++){const z=zb[x];for(let y=0;y<H;y++)dz[y*W+x]=z}
   list.sort((a,b)=>b.tz-a.tz);
   for(const it of list){if(it.o)drawObj(it.o);else drawPlant(it.p,VIEWB)}
 }
@@ -2767,7 +2914,7 @@ function renderLevel(){
         if(h<ph){
           const pb=LB[(lvAt(L,side?mx:mx-stx,side?my-sty:my)>>5)&15];
           let wx=side?P.x+dp*rx:P.y+dp*ry;wx-=Math.floor(wx);
-          let tx=(wx*T)|0;if((!side&&rx>0)||(side&&ry<0))tx=T-1-tx;
+          let tx=(wx*T)|0;if((!side&&rx<0)||(side&&ry>0))tx=T-1-tx;
           drawWall(x,ytp,ytl,ctop,pb.walls[0],tx,dp,side?192:256,pb,pb.wa);
           ctop=Math.max(ctop,Math.ceil(ytl-.5));
         }else ctop=Math.max(ctop,Math.ceil(ytp-.5));
@@ -2776,10 +2923,13 @@ function renderLevel(){
     }
     if(!(v&31))v=pk(1,B_BKR);
     const pd=Math.max(.05,side?sdy-ddy:sdx-ddx),sc=H/pd;zb[x]=pd;
-    const wtx=side?mx:mx-stx,wty=side?my-sty:my,fb=(lvAt(L,wtx,wty)>>5)&15,wb=LB[(v>>5)&15];
-    const tex=fb===B_CAR?elevFace(wtx,wty,mx,my):(wb.walls[(v&31)-1]||wb.walls[0]);
+    const wtx=side?mx:mx-stx,wty=side?my-sty:my,fb=(lvAt(L,wtx,wty)>>5)&15;let wb=LB[(v>>5)&15];
+    let tex;
+    if(fb===B_CAR)tex=elevFace(wtx,wty,mx,my);
+    else if((v&GH)&&fb!==B_BKR&&LB[fb]){wb=LB[fb];tex=wb.walls[0]} // the see-through divider wears the wall of whichever biome you see it from
+    else tex=wb.walls[(v&31)-1]||wb.walls[0];
     let wx=side?P.x+pd*rx:P.y+pd*ry;wx-=Math.floor(wx);
-    let tx=(wx*T)|0;if((!side&&rx>0)||(side&&ry<0))tx=T-1-tx;
+    let tx=(wx*T)|0;if((!side&&rx<0)||(side&&ry>0))tx=T-1-tx;
     drawWall(x,HF-(ph-.5)*sc,HF+.5*sc,ctop,tex,tx,pd,side?192:256,wb,wb.wa,0);
     carDoor(x,L.car,rx,ry,pd);
     for(let i=1;i<gn;i++){const d=gD[i],s=gS[i];let j=i-1;while(j>=0&&gD[j]<d){gD[j+1]=gD[j];gS[j+1]=gS[j];j--}gD[j+1]=d;gS[j+1]=s}
@@ -2828,14 +2978,27 @@ function drawBigL(){
 }
 
 const elEl=document.getElementById('elev'),edisp=document.getElementById('edisp'),eup=document.getElementById('eup'),edn=document.getElementById('edn');
+const egoEl=document.getElementById('ego'),egn=document.getElementById('egn'),egb=document.getElementById('egb');
+edisp.addEventListener('click',()=>{egoEl.classList.toggle('show');if(egoEl.classList.contains('show'))egn.focus()});
+const goFloor=()=>{const v=parseInt(egn.value,10);if(isNaN(v))return;rideTo(Math.max(-99,Math.min(99,v)));egn.value='';egoEl.classList.remove('show');egn.blur()};
+egb.addEventListener('click',goFloor);egn.addEventListener('keydown',e=>{if(e.key==='Enter')goFloor()});
 eup.addEventListener('click',()=>{ride(1);eup.blur()});edn.addEventListener('click',()=>{ride(-1);edn.blur()});
+// the floor number as a seven-segment readout: a sign slot and two digits, unlit segments faintly showing
+const SEG7={0:'abcdef',1:'bc',2:'abdeg',3:'abcdg',4:'bcfg',5:'acdfg',6:'acdefg',7:'abc',8:'abcdefg',9:'abcdfg'};
+function segSVG(n){
+  const a=Math.abs(n),sl=[n<0?'g':'',a>9?SEG7[(a/10)|0]:'',SEG7[a%10]];let off='',on='';
+  sl.forEach((lit,i)=>{
+    for(const k of (i?'abcdefg':'g')){const pt='<polygon points="'+SEGP[k]+'" transform="translate('+i*16+' 0)"/>';if(lit.includes(k))on+=pt;else off+=pt}
+  });
+  return '<svg viewBox="0 0 44 22" aria-hidden="true"><g fill="rgba(255,75,50,.13)">'+off+'</g><g fill="#ff4b32" style="filter:drop-shadow(0 0 3px rgba(255,75,50,.85))">'+on+'</g></svg>';
+}
+function setSeg(arrow,n){const k=arrow+n;if(edisp._k===k)return;edisp._k=k;edisp.innerHTML=(arrow?'<span class="ar">'+arrow+'</span>':'')+segSVG(n);edisp.setAttribute('aria-label','Floor '+n)}
 function syncPanel(){
   const c=E.phase==='idle'?carOfPlayer():E.car,show=!!c&&!stage.classList.contains('pnl');
   elEl.classList.toggle('show',show);if(!show)return;
   const busy=E.phase!=='idle';eup.disabled=edn.disabled=busy;
-  let n=floorNo;if(busy&&((E.phase==='riding'&&E.t>E.ride*.5)||E.phase==='opening'))n=E.dest;
-  const txt=n<0?'\u2212'+(-n):''+n;
-  setTxt(edisp,busy&&E.phase!=='opening'?(E.dest>E.from?'\u25B2 ':'\u25BC ')+txt:txt);
+  const n=elevNum();
+  setSeg(busy&&E.phase!=='opening'?(E.dest>E.from?'\u25B2':'\u25BC'):'',n);
   eup.classList.toggle('lit',busy&&E.dest>E.from);edn.classList.toggle('lit',busy&&E.dest<E.from);
 }
 document.getElementById('dlv').addEventListener('click',()=>{if(LV&&E.phase==='idle'){placeInCar(LV.car);openPanel(null)}});
