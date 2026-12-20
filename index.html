@@ -10,22 +10,22 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <style>
 :root{--bg:#e9e2d0;--fg:#2b241a;--dim:#6e6552;--panel:rgba(30,22,12,.72);--panel-fg:#f3e9d2;--font:"Atkinson Hyperlegible",Verdana,Tahoma,sans-serif;
-box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+box-sizing:border-box}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#14110c;--fg:#efe6d0;--dim:#9a8f78}}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#14110c;--fg:#efe6d0;--dim:#9a8f78}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--fg);font:15px/1.4 var(--font);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px;overflow:hidden}
+body{background:#000;color:var(--fg);font:15px/1.4 var(--font);margin:0;padding:0;overflow:hidden}
 button,input,select{font:inherit}
-.stage{position:relative;width:min(100%,calc((100vh - 70px)*1.6));aspect-ratio:8/5;border:4px solid #3a2b17;background:#000}
-#c{width:100%;height:100%;display:block;image-rendering:pixelated}
+.stage{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}
+#c{width:100%;height:100%;display:block;image-rendering:pixelated;object-fit:contain}
 .mini{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;align-items:flex-end}
 #m{display:block;width:109px;height:109px;image-rendering:pixelated;border:2px solid #e8dcc0;background:#1b150d}
 .cb{margin-top:4px;display:flex;gap:4px;width:109px}
 .cb span{flex:1;min-width:0;overflow:hidden;background:var(--panel);color:var(--panel-fg);border:2px solid #e8dcc0;font:700 18px/1 var(--font);padding:6px 2px;text-align:center;white-space:nowrap}
 .bmi{position:absolute;right:8px;top:56px;display:none;flex-direction:column;align-items:flex-end}
 .lt{position:absolute;left:8px;top:8px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;z-index:3}
-.lt button{border:0;background:var(--panel);color:var(--panel-fg);padding:6px 12px;cursor:pointer}
+.lt button{border:2px solid #e8dcc0;background:var(--panel);color:var(--panel-fg);padding:6px 12px;cursor:pointer}
 .lt button.on{background:#e8dcc0;color:#2b241a}
 .lt .row2{display:none;gap:6px}
 .lt .row2.show{display:flex}
@@ -36,7 +36,7 @@ button,input,select{font:inherit}
 @media (pointer:coarse){.pad{display:flex}}
 #bm{position:absolute;inset:0;width:100%;height:100%;display:none;background:#1b150d;touch-action:none;cursor:crosshair}
 .mt{position:absolute;right:8px;top:8px;display:none;gap:6px}
-.mt button{border:0;background:var(--panel);color:var(--panel-fg);padding:8px 14px;font-size:16px;min-width:44px;cursor:pointer}
+.mt button{border:2px solid #e8dcc0;background:var(--panel);color:var(--panel-fg);padding:8px 14px;font-size:16px;min-width:44px;cursor:pointer}
 .lt .mapbtn{display:none}
 @media (pointer:coarse){.lt .mapbtn{display:block}}
 .panel{position:absolute;left:8px;top:8px;width:min(270px,calc(100% - 16px));max-height:calc(100% - 16px);overflow:auto;display:none;flex-direction:column;gap:8px;background:rgba(30,22,12,.9);color:var(--panel-fg);padding:10px;border:2px solid #e8dcc0;z-index:5}
@@ -64,7 +64,7 @@ button,input,select{font:inherit}
 .panel button.on{background:#e8dcc0;color:#2b241a}
 .panel .msg{font-size:13px;color:#e8c9a0;min-height:1.2em}
 p{margin:0;color:var(--dim);text-align:center;font-size:14px}
-.elev{position:absolute;right:8px;top:172px;width:109px;display:none;flex-direction:column;align-items:center;gap:10px;padding:10px 8px;background:#2c2e34;border:2px solid;border-color:#d6dae0 #585c62 #585c62 #d6dae0;z-index:4;box-shadow:0 0 14px rgba(0,0,0,.6)}
+.elev{position:absolute;right:8px;top:159px;width:109px;display:none;flex-direction:column;align-items:center;gap:10px;padding:10px 8px;background:#2c2e34;border:2px solid;border-color:#d6dae0 #585c62 #585c62 #d6dae0;z-index:4;box-shadow:0 0 14px rgba(0,0,0,.6)}
 .elev.show{display:flex}
 .elev .eb{display:flex;flex-direction:column;align-items:center;gap:10px}
 .elev .ed{width:100%;display:flex;align-items:center;justify-content:center;gap:5px;height:38px;color:#ff4b32;background:#180808;padding:0 4px;border:1px solid #0a0606;white-space:nowrap}
@@ -122,7 +122,6 @@ p{margin:0;color:var(--dim);text-align:center;font-size:14px}
 <div class="pad ui"><div><button data-k="ArrowLeft">&#9664;</button><button data-k="ArrowRight">&#9654;</button></div><div><button data-k="Sprint">&#187;</button><button data-k="ArrowUp">&#9650;</button><button data-k="ArrowDown">&#9660;</button></div></div>
 <button class="eye" id="eye" aria-label="Hide or show the interface" title="Hide / show the interface"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
 </div>
-<p>Arrow keys or WASD to walk, hold Shift to sprint, Q and E to sidestep, N for the minimap, M for the full map (drag to pan, scroll to zoom, click a tile to mark it). Auto walk, in the menu, can explore, head back to the origin, or, from the debug menu, walk to the nearest biome; any movement key takes control back. The maze never ends.</p>
 <script>
 const W=320,H=200,T=64,HF=H/2,cv=document.getElementById('c'),ctx=cv.getContext('2d');
 cv.width=W;cv.height=H;
@@ -131,6 +130,7 @@ const mc=document.getElementById('m'),mx2=mc.getContext('2d');
 const mini=document.getElementById('mini'),coX=document.getElementById('cox'),coY=document.getElementById('coy');
 const K=(x,y)=>x*100003+y;
 // ---- elevators: the state is declared up here because the maze builds itself the moment the script loads
+let WS=0,SWP=0; // WS: the salt of the maze you are in (0 on floor 0); SWP: chance that a tile is swapped for another biome (floors 21 and beyond)
 let LV=null,floorNo=0,mazeCar=null,ENS=null,NCARS=[],SHK=0,NOW=0; // LV: the other level while you are in it; ENS: tiles of the elevators near you
 const levels=new Map(),elevList=[],carCache=new Map();
 const E={phase:'idle',door:0,t:0,ride:2,from:0,dest:0,car:null};
@@ -320,6 +320,12 @@ const dotSky=(base,n,seed,col)=>{const t=mkF((x,y)=>{const k=.94+.12*noise(x,y,s
 const duskCeil=dotSky([58,34,84],7,121,[196,170,196]);
 const dawnCeil=dotSky([54,72,124],4,122,[214,206,226]);
 tintTex(BRICK.wall,.64,.46,.58);tintTex(turf,.34,.42,.56);
+// grass tufts growing from the foot of the brick walls (texture row 63 is the floor); the colours are the tinted turf's, and x wraps so tiles join up
+(()=>{const w=BRICK.wall,r=rngFor(7,3,141),put=(x,y,k)=>{if(y<0||y>63)return;w[y*T+(((x%T)+T)%T)]=rgb(24*k,64*k,30*k)};
+  for(let x=0;x<T;x++){const h=1+(noise(x,0,142)*2.4|0);for(let j=0;j<h;j++)put(x,63-j,.75+.5*noise(x,j,143))} // a ragged green fringe along the bottom
+  for(let c=0;c<6;c++){const cx=c*10.7+r()*5,bl=5+(r()*4|0);
+    for(let b=0;b<bl;b++){const bx=cx+(b-bl/2)*1.3+r()*1.4,hh=4+r()*8*(1-Math.abs(b-bl/2)/bl*.9),lean=(r()-.5)*.9;
+      for(let j=0;j<hh;j++){const t=j/hh,x=Math.round(bx+lean*j);put(x,63-j,.8+.7*t+(noise(x,j,144)-.5)*.2);if(j<2)put(x+1,63-j,.85)}}}})();
 tintTex(cornWall,.56,.6,.88);tintTex(cornFloor,.6,.62,.88);
 BRICK.ceil=duskCeil;BRICK.fc=[32,18,48];
 const HEDGE={fc:[9,7,26],key:'hedge',wall:hedgeWall,floor:gravel,ceil:starCeil,fog:7,step:2,col:'#4f9a45',indoor:false,run:5,straight:.45,loop:.02,longOK:1,grassEdge:true};
@@ -595,8 +601,20 @@ const iksCeil=mkF((x,y)=>{
 /* ---------- the other level: biomes and generators ---------- */
 // Three kinds of region, 96 tiles square, each on its own lattice (6, 16 and 12 tiles) so the region edges always fall on a lattice line:
 // Backrooms (damp yellow rooms), Severance hallways (long pale corridors, offices and cubicles) and Infinite IKEA (showrooms, warehouse, checkouts).
-const SWEDEN_FROM=2; // Infinite IKEA only shows up on floors this far from the ground (2 and beyond, or -2 and below)
-const RS=96,B_CAR=0,B_BKR=1,B_SEV=2,B_IKP=3,B_IKS=4;
+// What each floor is. Floor 0 is always the default maze. Each milestone below replaces the rule before it:
+//   1..5 (up or down): a floor is the default maze 50%, offices 25%, Sweden 25%
+//   6..10: equal chance of the default maze, offices or Sweden
+//   11..20: the same, and the static can turn up in any floor
+//   21 and beyond: the same, and tiles swap to a different biome more and more often the further you are from floor 0
+const STATIC_FROM=11,SWAP_FROM=21;
+function floorType(f){
+  const a=Math.abs(f);if(!a)return 'maze';
+  const r=hh(f,13,97,4321);
+  if(a<6)return r<.5?'maze':r<.75?'offices':'sweden';
+  return r<1/3?'maze':r<2/3?'offices':'sweden';
+}
+const swapChance=f=>{const a=Math.abs(f);return a<SWAP_FROM?0:Math.min(.45,(a-SWAP_FROM+1)*.006)};
+const RS=96,B_CAR=0,B_BKR=1,B_SEV=2,B_IKP=3,B_IKS=4,B_STA=5;
 const pk=(w,b,f)=>w|(b<<5)|((f||0)<<9);
 // GH: a wall you can walk through (drawn, but no collision). OB: an open floor tile with a 3D object standing on it (blocks you). GLW: the glass pane in Severance
 const GH=1<<14,OB=1<<15,GLW=6;
@@ -609,14 +627,19 @@ const LB=[ELEV,
   mkB({key:'bkr',h:1,fog:13,fc:[60,52,16],floors:[bkrCarpet],ceil:bkrCeil,lamp:bkrLamp,walls:[bkrWall(1),bkrWall(2)],col:'#c9b552',step:3,indoor:true}),
   mkB({key:'sev',h:1,fog:30,fc:[226,238,230],floors:[sevCarpet([47,92,74],280),sevCarpet([88,108,124],281),sevCarpet([112,122,78],282)],ceil:sevCeil,walls:[sevWall,sevDoor,sevCub,sevCrt,sevCab,sevGlass],col:'#9ec7ae',step:3,indoor:true}),
   mkB({key:'ikp',h:2,fog:22,fc:[120,130,150],floors:[concrete(-1),concrete(0),concrete(1),concrete(2),concrete(3)],ceil:ikpCeil,walls:IKW,col:'#2f6fcf',step:1,indoor:true}),
-  mkB({key:'iks',h:1,fog:16,fc:[224,218,204],floors:[parquet,rug([36,92,160],[236,232,222],0),rug([222,172,40],[246,240,226],1),rug([110,112,118],[150,152,158],2)],ceil:iksCeil,walls:IKW,col:'#e8c44a',step:1,indoor:true})];
+  mkB({key:'iks',h:1,fog:16,fc:[224,218,204],floors:[parquet,rug([36,92,160],[236,232,222],0),rug([222,172,40],[246,240,226],1),rug([110,112,118],[150,152,158],2)],ceil:iksCeil,walls:IKW,col:'#e8c44a',step:1,indoor:true}),
+  mkB({key:'sta',h:1,fog:14,floors:[STATIC.floor],ceil:STATIC.ceil,walls:[STATIC.wall],col:'#b4b4b4',step:2,indoor:true})];
+// region kinds: 0 yellow office, 1 green office, 2 Sweden, 3 static. An offices floor mixes the two offices, a Sweden floor is all Sweden,
+// and from floor 11 on any region may turn out to be static
 function regionKind(L,rx,ry){
   const k=K(rx,ry);let v=L.rk.get(k);if(v!==undefined)return v;
-  if(!rx&&!ry)v=1; // the elevator always opens into Severance
-  else{const r=hh(rx,ry,31,L.s);const sw=Math.abs(L.f)>=SWEDEN_FROM;v=L.f>0?(r<.15?0:r<.7||!sw?1:2):(r<.55?0:r<.7?1:sw?2:0)}
+  const sw=L.type==='sweden';
+  if(!rx&&!ry)v=sw?2:1; // the elevator opens into the green office (or into Sweden)
+  else if(Math.abs(L.f)>=STATIC_FROM&&hh(rx,ry,57,L.s)<.12)v=3;
+  else v=sw?2:hh(rx,ry,31,L.s)<.5?0:1;
   L.rk.set(k,v);return v;
 }
-const regionWall=(L,tx,ty)=>pk(1,[B_BKR,B_SEV,B_IKP][regionKind(L,Math.floor(tx/RS),Math.floor(ty/RS))],0);
+const regionWall=(L,tx,ty)=>pk(1,[B_BKR,B_SEV,B_IKP,B_STA][regionKind(L,Math.floor(tx/RS),Math.floor(ty/RS))],0);
 // where the Backrooms meet another biome the dividing wall is only for show: you can walk straight through it
 function barrier(L,tx,ty){
   const rx=Math.floor(tx/RS),ry=Math.floor(ty/RS),lx=tx-rx*RS,ly=ty-ry*RS;
@@ -641,6 +664,15 @@ function genBKR(L,tx,ty){
   if(r<.13&&u===3&&v===3)return pk(2,B_BKR);
   if(r>=.13&&r<.21&&v===3&&u>=2&&u<=4)return pk(1,B_BKR);
   return pk(0,B_BKR);
+}
+// --- static: rooms laid out like the yellow office, but the walls, floor and ceiling are TV static
+const genSTA=(L,tx,ty)=>(genBKR(L,tx,ty)&~(15<<5))|(B_STA<<5);
+// from floor 21, single tiles take on another biome
+function lvSwap(L,tx,ty,v){
+  const p=swapChance(L.f);if(!p||v&GH)return v;
+  const b=(v>>5)&15;if(b===B_CAR||hh(tx,ty,63,L.s)>=p)return v;
+  const o=[B_BKR,B_SEV,B_IKP,B_STA];let n=o[(hh(tx,ty,64,L.s)*4)|0];if(n===b||(n===B_IKP&&b===B_IKS))n=o[(o.indexOf(n)+1)&3];
+  return (v&~(15<<5))|(n<<5);
 }
 // --- Severance: 16-tile lattice, two-wide corridors on the lines, 14x14 blocks between them (solid, office, cubicle floor, atrium)
 const SP=16;
@@ -725,7 +757,7 @@ function genIKE(L,tx,ty){
 }
 function lvGen(L,tx,ty){
   const rk=regionKind(L,Math.floor(tx/RS),Math.floor(ty/RS));
-  return rk===0?genBKR(L,tx,ty):rk===1?genSEV(L,tx,ty):genIKE(L,tx,ty);
+  return rk===0?genBKR(L,tx,ty):rk===1?genSEV(L,tx,ty):rk===3?genSTA(L,tx,ty):genIKE(L,tx,ty);
 }
 // a region edge is open only where both sides are open
 function lvRaw(L,tx,ty){
@@ -738,7 +770,7 @@ function lvRaw(L,tx,ty){
 }
 function lvAt(L,tx,ty){
   const k=K(tx,ty);let v=L.cache.get(k);
-  if(v===undefined){v=L.ov.get(k);if(v===undefined)v=lvRaw(L,tx,ty);if(L.cache.size>400000)L.cache.clear();L.cache.set(k,v)}
+  if(v===undefined){v=L.ov.get(k);if(v===undefined)v=lvSwap(L,tx,ty,lvRaw(L,tx,ty));if(L.cache.size>400000)L.cache.clear();L.cache.set(k,v)}
   return v;
 }
 const lvWall=(tx,ty)=>lvSolid(lvAt(LV,tx,ty));
@@ -878,7 +910,7 @@ function lvObjs(L,bx,by){
 // a new floor: find an open spot near the middle of the first region and push an elevator car into the wall beside it
 const LD=[[0,-1],[1,0],[0,1],[-1,0]];
 function buildLevel(f){
-  const L={f,s:f*7919+101,ov:new Map(),rk:new Map(),cache:new Map(),pl:new Map(),ob:new Map(),seen:new Set(),seenList:[],bb:[1e9,1e9,-1e9,-1e9],car:null,lobby:B_BKR};
+  const L={f,type:floorType(f),s:f*7919+101,ov:new Map(),rk:new Map(),cache:new Map(),pl:new Map(),ob:new Map(),seen:new Set(),seenList:[],bb:[1e9,1e9,-1e9,-1e9],car:null,lobby:B_BKR};
   const open=(x,y)=>!(lvRaw(L,x,y)&31),inner=(x,y)=>(x%RS)&&(y%RS);
   let best=null;
   for(const minScore of [2,0]){
@@ -912,7 +944,7 @@ function buildLevel(f){
 //    and can touch anything. Halls are 1 cell wide and have side doors out into the maze.
 // 3. A crop circle that the halls box in gets a brick inner edge with a hedge maze filling the rest of the pocket. Everything else is brick/hedge ground.
 function rngFor(a,b,salt){
-  let s=(Math.imul(a|0,374761393)^Math.imul(b|0,668265263)^Math.imul(salt|0,1274126177))|0;
+  let s=(Math.imul(a|0,374761393)^Math.imul(b|0,668265263)^Math.imul(salt|0,1274126177)^Math.imul(WS,0x2545F491))|0;
   return ()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^(s>>>15),1|s);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296};
 }
 function mkRoom(kind,x,y,n){
@@ -1250,6 +1282,7 @@ function isInner(cx,cy){
 // host = region type, rm = room, cc = crop circle, gate = circle whose gate opens here, door = halls with a side door opening onto this cell, struct = halls/rooms/circles
 const icache=new Map();
 function computeCell(cx,cy){
+  if(WS&&!cx&&!cy){elevList.push({cx,cy});return {host:HEDGE,rm:null,cc:null,gate:null,door:null,struct:false,elev:true}} // in every maze but floor 0 you arrive in an elevator at the origin
   const sx=Math.floor(cx/SUP),sy=Math.floor(cy/SUP),g=supGeom(sx,sy);
   let host=null,rm=null,cc=null,gate=null;
   const hk=hallKey(g,cx,cy);
@@ -1289,6 +1322,7 @@ function findNearest(key,cx,cy){
   let best=null,bd=1e18;
   const consider=(x,y)=>{const d=Math.hypot(x-cx,y-cy);if(d<bd&&hostMatch(x,y,key)){bd=d;best={x,y}}};
   if(key==='elev'){
+    if(WS)consider(0,0);
     for(let rr=0;rr<=45&&!best;rr++)for(let a=-rr;a<=rr;a++)for(let b=-rr;b<=rr;b++){if(Math.max(Math.abs(a),Math.abs(b))===rr&&noise(cx+a,cy+b,171)<ELEV_P)consider(cx+a,cy+b)}
     return best;
   }
@@ -1635,7 +1669,24 @@ function doorBlock(x,y){
 /* ---------- player ---------- */
 const P={x:1.5,y:1.5,a:0};
 const seen=new Set(),seenList=[],marks=new Map();
+// everything that makes up one default maze, so each floor that is a maze can keep its own
+const WORLD_C=[ncache,allNodes,allRoutes,lcache,stcache,gcache,icache,elevList,carCache,fcache,faceC,patCache,cells,roomSet,pending,longSpots,seen,seenList,marks];
+const worlds=new Map();
+const clearWorld=()=>{for(const c of WORLD_C){if(c instanceof Map||c instanceof Set)c.clear();else c.length=0}};
+const snapWorld=()=>({ws:WS,act:active,fk:failKey,tip,tl:tipLeft,ts:tipStraight,c:WORLD_C.map(c=>c instanceof Map?new Map(c):c instanceof Set?new Set(c):c.slice())});
+function loadWorld(w){
+  clearWorld();WS=w.ws;active=w.act;failKey=w.fk;tip=w.tip;tipLeft=w.tl;tipStraight=w.ts;
+  WORLD_C.forEach((c,i)=>{const v=w.c[i];if(c instanceof Map)for(const [k,x] of v)c.set(k,x);else if(c instanceof Set)for(const k of v)c.add(k);else for(const k of v)c.push(k)});
+}
+// a new maze for floor f: an elevator car at the origin opening east, and the hedges growing out from it
+function freshWorld(f){
+  clearWorld();WS=Math.imul(f,2654435761)|0||1;active=[{x:1,y:0}];failKey=null;tip=null;tipLeft=0;tipStraight=.5;
+  cellInfo(0,0);cells.set(K(0,0),2);cells.set(K(1,0),8);
+  for(const q of [[0,0],[1,0]]){seen.add(K(q[0],q[1]));seenList.push({x:q[0],y:q[1]})}
+  for(let i=0;i<500;i++)grow(1,0);
+}
 function reset(){
+  clearWorld();WS=0;worlds.clear();SWP=0;
   LV=null;floorNo=0;mazeCar=null;levels.clear();carCache.clear();E.phase='idle';E.door=0;E.car=null;SHK=0;
   cells.clear();roomSet.clear();pending.clear();resetWorld();active=[{x:0,y:0}];cells.set(K(0,0),0);longSpots.length=0;failKey=null;tip=null;
   seen.clear();seenList.length=0;marks.clear();seen.add(K(0,0));seenList.push({x:0,y:0});
@@ -2126,6 +2177,11 @@ const fogOf=B=>{
   let f=farFog.get(VIEWB);if(!f)farFog.set(VIEWB,f={key:'marble',fc:VIEWB.fc,fog:VIEWB.fog*.4});
   return f;
 };
+const SWB=[BRICK,HEDGE,RED,GREEN,BLUE,CORN,STATIC];
+function swapB(tx,ty,B){ // from floor 21, single tiles of the maze take on another biome
+  if(!SWP||B===ELEV||B.key==='marble'||B.key==='padded'||hh(tx,ty,63,WS)>=SWP)return B;
+  const i=(hh(tx,ty,64,WS)*SWB.length)|0,o=SWB[i];return o===B?SWB[(i+1)%SWB.length]:o;
+}
 function useFog(B){const c=fogOf(B).fc||userFog;FR=c[0];FG=c[1];FB=c[2]}
 setFogColor('#000000');
 const fogA=(d,fog)=>{const a=d/(fog*FOG.dist)*FOG.dens,cap=FOG.dens>1?Math.min(1,.9+.1*(FOG.dens-1)):.9;return ((a<0?0:a>cap?cap:a)*256)|0};
@@ -2192,7 +2248,7 @@ function render(){
   {const vr=cellInfo(Math.floor(P.x/2),Math.floor(P.y/2)).rm;VH=vr&&vr.kind==='marble'?vr.h:0}
   const dx=Math.cos(P.a),dy=Math.sin(P.a),L=.8,plx=-dy*L,ply=dx*L;
   const x0=dx-plx,y0=dy-ply,rdx=2*plx/W,rdy=2*ply/W;
-  emFrame.clear();updateLamps();
+  emFrame.clear();updateLamps();updateFireflies();
   // floor: every row from the horizon down, sampled at the row's centre so no row is left unpainted
   for(let y=HF;y<H;y++){
     const rd=HF/(y+.5-HF),sx=rd*rdx,sy=rd*rdy,tb=blurT(rd),a=y*W;
@@ -2202,6 +2258,7 @@ function render(){
       if(cx!==lcx||cy!==lcy){lcx=cx;lcy=cy;ci=cellInfo(cx,cy)}
       let B=ci.host;const rm=ci.rm;
       if(rm&&fx>=rm.wx0&&fx<rm.wx1&&fy>=rm.wy0&&fy<rm.wy1)B=rm.biome;else if(ENS&&ENS.has(K(Math.floor(fx),Math.floor(fy))))B=ELEV;
+      if(SWP)B=swapB(Math.floor(fx),Math.floor(fy),B);
       const i=((((fy+1e5)*48)|0)%FT)*FT+((((fx+1e5)*48)|0)%FT);
       let c=B.floor[i];
       if(!rm&&(B===HEDGE||B===BRICK||B===CORN)){ // ragged, blended edge where the two meet
@@ -2276,7 +2333,7 @@ function render(){
     }
     const pd=Math.max(.05,side?sdy-ddy:sdx-ddx),sc=H/pd;
     zb[x]=pd;
-    const wtx=side?mx:mx-stx,wty=side?my-sty:my,B=hallFace(regionAt(wtx,wty),wtx,wty,side);
+    const wtx=side?mx:mx-stx,wty=side?my-sty:my,B=hallFace(swapB(wtx,wty,regionAt(wtx,wty)),wtx,wty,side);
     let wx=side?P.x+pd*rx:P.y+pd*ry;wx-=Math.floor(wx);
     let tx=(wx*T)|0;if((!side&&rx<0)||(side&&ry>0))tx=T-1-tx;
     const col=B.pil&&isColumn(mx,my);
@@ -2325,7 +2382,7 @@ function render(){
     }
   }
   drawSprites();
-  drawLamps();
+  drawLamps();drawFireflies();
   ctx.putImageData(img,0,SHK);
 }
 // 0 = not shown, 1 = explored, 2 = unexplored exit (drawn faded); matches the full map
@@ -2524,12 +2581,11 @@ function walkMenu(items,box){
       if(LV){
         if(!LK.includes(k)&&k!=='elev'){dmsg('That is only in the maze: '+label);return}
         const qx=Math.floor(P.x),qy=Math.floor(P.y);
-        if(k==='ike'&&Math.abs(floorNo)<SWEDEN_FROM){dmsg('Sweden starts on floor '+SWEDEN_FROM+' (or -'+SWEDEN_FROM+') and beyond');return}
         if(lvIsGoal(k,qx,qy,LV)){dmsg('You are already there: '+label);return}
         if(!lvBfs(LV,qx,qy,k,60000).length){dmsg('No '+label+' found nearby');return}
         dmsg('');openPanel(null);setAuto('to',{key:k,label:lab});updateAutoUI();return;
       }
-      if(LK.includes(k)){k='elev';lab='Elevator (the way to '+label+(key==='ike'?', floor '+SWEDEN_FROM+' or beyond':'')+')'}
+      if(LK.includes(k)){k='elev';lab='Elevator (the way to '+label+''+')'}
       if(arrived(k)){dmsg('You are already there: '+lab);return}
       const tg=findNearest(k,Math.floor(P.x/2),Math.floor(P.y/2));
       if(!tg){dmsg('No '+lab+' found nearby');return}
@@ -2628,8 +2684,13 @@ const ride=dir=>rideTo(floorNo+dir);
 function placeInCar(c){P.x=c.cx+.5;P.y=c.cy+.5;P.a=Math.atan2(-c.fy,-c.fx)}
 function arrive(){
   const d=E.dest;
-  if(d===0){LV=null;floorNo=0;E.car=mazeCar;}
-  else{LV=levels.get(d)||buildLevel(d);floorNo=d;E.car=LV.car}
+  if(!LV)worlds.set(E.from,Object.assign(snapWorld(),{car:mazeCar})); // leaving a maze: keep it as it is
+  if(floorType(d)==='maze'){
+    const w=worlds.get(d);
+    if(w){loadWorld(w);mazeCar=w.car}else{freshWorld(d);mazeCar=elevCarOf(0,0)}
+    LV=null;floorNo=d;E.car=mazeCar;
+  }else{LV=levels.get(d)||buildLevel(d);floorNo=d;E.car=LV.car}
+  SWP=LV?0:swapChance(d);
   placeInCar(E.car);
 }
 function elevTick(dt){
@@ -2734,7 +2795,7 @@ function updateLamps(){
   if(LV){NL=0;return}
   const pcx=Math.floor(P.x/2),pcy=Math.floor(P.y/2),R=7;
   for(let cy=pcy-R;cy<=pcy+R;cy++)for(let cx=pcx-R;cx<=pcx+R;cx++){
-    if(noise(cx,cy,311)>=.075)continue;
+    if(noise(cx,cy,311)>=.1)continue;
     const ci=cellInfo(cx,cy);if(ci.host!==HEDGE||ci.rm||ci.elev)continue;
     const tx=2*cx+1,ty=2*cy+1;if(wall(tx,ty))continue;
     const s0=(noise(cx,cy,312)*4)|0;let d=-1;
@@ -2781,6 +2842,52 @@ function drawLamps(){
       const r=Math.hypot(x+.5-xc,y+.5-yc)/rad;if(r>=1)continue;
       const a=(1-r)*(1-r)*.5;
       buf[di]=mixc(buf[di],warm,(a*256)|0);
+    }
+  }
+}
+
+/* ---------- fireflies ---------- */
+// a few tiny lights drifting through the hedge maze, blinking on and off, often near a lamp
+const FF=[];let ffT=0;
+function ffSpawn(f){
+  for(let t=0;t<10;t++){
+    let x,y;
+    if(LAMPS.length&&Math.random()<.5){const l=LAMPS[(Math.random()*LAMPS.length)|0];x=l.x+(Math.random()-.5)*3;y=l.y+(Math.random()-.5)*3}
+    else{const a=Math.random()*6.283,r=3+Math.random()*8;x=P.x+Math.cos(a)*r;y=P.y+Math.sin(a)*r}
+    const tx=Math.floor(x),ty=Math.floor(y);
+    if(wall(tx,ty)||regionAt(tx,ty)!==HEDGE)continue;
+    f.x=x;f.y=y;f.h=Math.random()*6.283;f.sp=.22+Math.random()*.3;f.ph=Math.random()*6.283;f.pe=1.6+Math.random()*1.8;f.zz=Math.random()*6.283;f.z=.45;f.on=true;return;
+  }
+  f.on=false;f.wait=.6;
+}
+function updateFireflies(){
+  const now=performance.now(),dt=Math.min(.1,Math.max(0,(now-ffT)/1000));ffT=now;
+  if(LV)return;
+  while(FF.length<16)FF.push({on:false,wait:0,x:0,y:0,z:.45,h:0,sp:0,ph:0,pe:2,zz:0});
+  for(const f of FF){
+    if(!f.on||Math.hypot(f.x-P.x,f.y-P.y)>13){if(f.wait>0){f.wait-=dt;continue}ffSpawn(f);continue}
+    f.h+=(Math.random()-.5)*3*dt;
+    const nx=f.x+Math.cos(f.h)*f.sp*dt,ny=f.y+Math.sin(f.h)*f.sp*dt;
+    if(wall(Math.floor(nx),Math.floor(ny)))f.h+=Math.PI*(.6+Math.random()*.8);else{f.x=nx;f.y=ny}
+    f.ph+=dt*6.283/f.pe;f.zz+=dt*.7;f.z=.45+.3*Math.sin(f.zz);
+  }
+}
+function drawFireflies(){
+  if(LV||!FF.length)return;
+  const dx=Math.cos(P.a),dy=Math.sin(P.a),lw=.8,plx=-dy*lw,ply=dx*lw,core=rgb(255,255,190),glow=rgb(190,255,110);
+  for(const f of FF){
+    if(!f.on)continue;
+    const b=Math.sin(f.ph);if(b<=0)continue;
+    const sx=f.x-P.x,sy=f.y-P.y,tz=sx*dx+sy*dy;if(tz<.2||tz>16)continue;
+    const xc=((sx*plx+sy*ply)/(lw*lw)/tz+1)*.5*W,yc=HF-(f.z-.5)*H/tz;
+    if(xc<-8||xc>W+8)continue;
+    const vis=(256-fogA(tz,HEDGE.fog))/256;if(vis<.05)continue;
+    const rad=Math.max(2.4,Math.min(9,.09*H/tz)),bb=b*b*vis;
+    for(let y=Math.max(0,Math.floor(yc-rad));y<=Math.min(H-1,Math.ceil(yc+rad));y++)for(let x=Math.max(0,Math.floor(xc-rad));x<=Math.min(W-1,Math.ceil(xc+rad));x++){
+      if(tz>=zb[x]-.05)continue;
+      const r=Math.hypot(x+.5-xc,y+.5-yc)/rad;if(r>=1)continue;
+      const a=(r<.3?1:(1-r)*(1-r)*.7)*bb,di=y*W+x;
+      buf[di]=mixc(buf[di],r<.3?core:glow,Math.min(256,(a*256)|0));
     }
   }
 }
