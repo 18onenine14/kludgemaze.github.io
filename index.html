@@ -705,13 +705,60 @@ function genSEV(L,tx,ty){
     return hh(bx,by,47+side,L.s)<.6?pk(GLW,B_SEV,fl):W; // most office walls facing a corridor are glass
   }
   const i=a-1,j=b-1;
+  return pk(0,B_SEV,fl)|(sevPiece(kind,a,b)?OB:0); // furniture is a 3D object standing on an open (but blocking) tile
+}
+// what stands on an interior office tile (a, b = 0..13 inside the block): 10..13 a pod desk (quadrant), 20..23 a filing cabinet (side), 30 a cubicle partition, 31 a partition with a desk
+function sevPiece(kind,a,b){
+  const i=a-1,j=b-1;
   if(kind===1){
-    if(i>=5&&i<=6&&j>=5&&j<=6)return pk(4,B_SEV,fl);
-    if((a===1||a===12||b===1||b===12)&&((a===1||a===12)?b:a)%5===3)return pk(5,B_SEV,fl);
-    return pk(0,B_SEV,fl);
+    if(i>=5&&i<=6&&j>=5&&j<=6)return 10+(i-5)+2*(j-5);
+    if((a===1||a===12||b===1||b===12)&&((a===1||a===12)?b:a)%5===3)return a===1?20:a===12?21:b===1?22:23;
+    return 0;
   }
-  if(i%4===1&&j%6>=1&&j%6<=4)return pk(j%6===2?4:3,B_SEV,fl);
-  return pk(0,B_SEV,fl);
+  if(kind===2&&i%4===1&&j%6>=1&&j%6<=4)return j%6===2?31:30;
+  return 0;
+}
+function sevPieceAt(L,tx,ty){
+  const bx=Math.floor(tx/SP),by=Math.floor(ty/SP),u=tx-bx*SP,v=ty-by*SP;
+  if(u<2||v<2)return 0;
+  const a=u-2,b=v-2;if(a===0||a===13||b===0||b===13)return 0;
+  const kind=sevBlock(L,bx,by);return kind===1||kind===2?sevPiece(kind,a,b):0;
+}
+const SCRT=mk((x,y)=>{ // the glowing green screen of an old CRT
+  if(x<2||x>61||y<2||y>61)return rgb(40,60,48);
+  return noise(x>>1,y>>2,272)<.45?rgb(110,255,140):rgb(14,34,22)});
+function sevBoxes(pc,tx,ty){
+  const B=[],g=(x0,x1,y0,y1,z0,z1,c,o)=>B.push(mkBox(tx+x0,tx+x1,ty+y0,ty+y1,z0,z1,c,o));
+  const WD=[160,120,80],WDD=[110,80,50],GRN=[48,84,66],BE=[206,196,170],GY=[150,154,160];
+  // a CRT on a desk: ax 0 faces along x, 1 along y; f is the way the screen faces (+1 or -1)
+  const crt=(cx,cy,ax,f)=>{
+    const A=(c0,c1,q0,q1,z0,z1,c,o)=>ax?g(c0,c1,q0,q1,z0,z1,c,o):g(q0,q1,c0,c1,z0,z1,c,o);
+    const q=ax?cy:cx,pp=ax?cx:cy;
+    A(pp-.07,pp+.07,q-.07,q+.07,.33,.36,BE);                 // foot
+    A(pp-.15,pp+.15,q-.08,q+.08,.36,.56,BE);                  // body
+    A(pp-.09,pp+.09,q-f*.2,q,.38,.5,BE);                      // the deep back
+    A(pp-.12,pp+.12,Math.min(q+f*.08,q+f*.092),Math.max(q+f*.08,q+f*.092),.39,.53,[14,34,22],{tex:SCRT}); // the screen
+    A(pp-.1,pp+.1,q+f*.14,q+f*.26,.33,.345,[214,208,190]);   // keyboard
+  };
+  const loc=(side,u0,u1,v0,v1,z0,z1,c,o)=>side===0?g(v0,v1,u0,u1,z0,z1,c,o):side===1?g(1-v1,1-v0,u0,u1,z0,z1,c,o):side===2?g(u0,u1,v0,v1,z0,z1,c,o):g(u0,u1,1-v1,1-v0,z0,z1,c,o);
+  if(pc>=30){
+    g(.43,.57,0,1,0,.55,GRN);g(.42,.58,0,1,.55,.575,[172,178,174]); // the partition
+    if(pc===31){
+      g(.57,1,.06,.94,.3,.335,WD);
+      g(.93,.99,.07,.13,0,.3,WDD);g(.93,.99,.87,.93,0,.3,WDD);g(.57,.6,.08,.92,.1,.3,WDD);
+      crt(.72,.5,0,1);
+    }
+  }else if(pc>=20){
+    const sd=pc-20;
+    loc(sd,.1,.9,0,.55,0,.55,GY);loc(sd,.08,.92,0,.58,.55,.575,[110,114,120]);
+    for(const z of [.04,.2,.36]){loc(sd,.14,.86,.55,.565,z,z+.13,[190,194,200]);loc(sd,.4,.6,.565,.585,z+.05,z+.08,[50,52,58])}
+  }else{
+    const q=pc-10,qx=q&1,qy=q>>1;
+    g(0,1,0,1,.3,.335,WD);
+    const lx=qx?.9:.04,ly=qy?.9:.04;g(lx,lx+.06,ly,ly+.06,0,.3,WDD);
+    if(q===0)crt(.5,.34,1,-1);else if(q===3)crt(.5,.66,1,1);
+  }
+  return B;
 }
 // --- IKEA: 12-tile lattice, two-wide one-way paths with painted arrows, 10x10 blocks (back-of-house, showroom, warehouse, checkouts)
 const IP=12;
@@ -802,8 +849,10 @@ const signTex=n=>{const t=mk((x,y)=>(x<3||x>60||y<3||y>60)?rgb(60,50,10):rgb(255
 const SIGNS=[3,5,8].map(signTex);
 function finObj(B){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const q of B){if(q.x0<a)a=q.x0;if(q.y0<b)b=q.y0;if(q.x1>c)c=q.x1;if(q.y1>d)d=q.y1}return {boxes:B,bx0:a,by0:b,bx1:c,by1:d,x:(a+c)/2,y:(b+d)/2}}
 // a furniture slot is two tiles along a wall: u runs along the wall (0..2), v out from it (0..1)
+const FSU=.66,FSV=.78;
 function slotBox(b,side,x0,y0,s0){
-  const [u0,u1,v0,v1,z0,z1,c,o]=b;let X0,X1,Y0,Y1;
+  let [u0,u1,v0,v1,z0,z1,c,o]=b;let X0,X1,Y0,Y1;
+  u0=1+(u0-1)*FSU;u1=1+(u1-1)*FSU;v0*=FSV;v1*=FSV; // footprint scale: a slot is two whole tiles wide, far more than any real piece
   if(side===0){X0=x0+1+v0;X1=x0+1+v1;Y0=y0+s0+u0;Y1=y0+s0+u1}
   else if(side===1){X0=x0+9-v1;X1=x0+9-v0;Y0=y0+s0+u0;Y1=y0+s0+u1}
   else if(side===2){X0=x0+s0+u0;X1=x0+s0+u1;Y0=y0+1+v0;Y1=y0+1+v1}
@@ -903,6 +952,13 @@ function lvObjs(L,bx,by){
       for(const p of [2,7])for(let q=1;q<=8;q++)v.push(finObj(rackBoxes(x0+(vert?p:q),y0+(vert?q:p),vert,hh(bx,by,q*3+p,L.s))));
     }else if(kind===3){
       for(const b of [3,6])for(let a=2;a<=7;a++)v.push(finObj(checkBoxes(x0+a,y0+b,a%3)));
+    }
+  }
+  else if(regionKind(L,Math.floor(bx*IP/RS),Math.floor(by*IP/RS))===1){
+    for(let ty=by*IP;ty<by*IP+IP;ty++)for(let tx=bx*IP;tx<bx*IP+IP;tx++){
+      const t=lvAt(L,tx,ty);if(!(t&OB)||((t>>5)&15)!==B_SEV)continue;
+      const pc=sevPieceAt(L,tx,ty);if(!pc)continue;
+      const o=finObj(sevBoxes(pc,tx,ty));o.B=LB[B_SEV];v.push(o);
     }
   }
   L.ob.set(k,v);return v;
@@ -2132,6 +2188,11 @@ function lvAutoStep(){
 function update(dt){
   let f=0,t=0,s=0;
   const lock=elevTick(dt);
+  if(auto&&auto!=='home'&&!lock){ // the auto walker that wanders into an elevator takes it, to a random floor nearby
+    const car=carOfPlayer();
+    if(!car)autoRode=false;
+    else if(!autoRode&&Math.hypot(P.x-(car.cx+.5),P.y-(car.cy+.5))<.35)autoRide();
+  }
   if(bigMap)mapKeys(dt); // with the map open the keys pan it, but the auto walker keeps going
   else if(!lock){
     f=(keys.ArrowUp||keys.KeyW?1:0)-(keys.ArrowDown||keys.KeyS?1:0);
@@ -2142,8 +2203,8 @@ function update(dt){
   const spd=run||auto?RUN:WALKSPD;                          // tiles per second (the run speed setting drives every auto walk too)
   const turnRate=2.2*Math.max(1,spd/3)*(auto?1.6:1)*(run||auto?1:1.4);      // turning keeps up with speed
   const c0=Math.cos(P.a),n0=Math.sin(P.a);
-  if(auto){const a=LV?lvAutoStep():autoStep();if(a){f=a.f;const mt=turnRate*dt;P.a+=Math.max(-mt,Math.min(mt,a.da))}}
-  else P.a+=t*turnRate*dt;
+  if(auto&&!lock){const a=LV?lvAutoStep():autoStep();if(a){f=a.f;const mt=turnRate*dt;P.a+=Math.max(-mt,Math.min(mt,a.da))}}
+  else if(!auto)P.a+=t*turnRate*dt;
   const c=Math.cos(P.a),n=Math.sin(P.a),v=spd*dt;
   const ox=P.x,oy=P.y;
   move(P.x+(c*f-n*s)*v,P.y+(n*f+c*s)*v);
@@ -2638,7 +2699,16 @@ function refreshElev(){
 }
 // the number on the button panel is the floor you are on (or heading to, once the ride is half done): one texture per number
 const elPanels=new Map();
-function elevNum(){return E.phase!=='idle'&&((E.phase==='riding'&&E.t>E.ride*.5)||E.phase==='opening')?E.dest:floorNo}
+const ELEV_BASE=1.5,ELEV_FLOOR=1; // seconds: a fixed start and stop, plus one second for every floor passed
+function elevNum(){
+  if(E.phase==='idle')return floorNo;
+  if(E.phase==='opening')return E.dest;
+  if(E.phase==='riding'){ // counts through the floors on the way: the first change comes just after the car sets off
+    const n=Math.abs(E.dest-E.from),k=Math.max(0,Math.min(n,Math.floor((E.t-ELEV_BASE/2)/ELEV_FLOOR)+1));
+    return E.from+(E.dest>E.from?k:-k);
+  }
+  return floorNo;
+}
 function elevPanelTex(){const n=elevNum();let t=elPanels.get(n);if(!t){t=steelTex(2,n);elPanels.set(n,t)}return t}
 function elevFace(wx,wy,mx,my){
   const c=curCarAt(wx,wy);if(!c)return ELEV.walls[0];
@@ -2671,16 +2741,21 @@ function carOfPlayer(){
   if(tx&ty&1){const cx=tx>>1,cy=ty>>1;if(cellInfo(cx,cy).elev)return elevCarOf(cx,cy)}
   return null;
 }
-function rideTo(d){ // any floor from -99 to 99: each number is its own maze, built the first time you arrive
+function rideTo(d,keepAuto){ // any floor from -99 to 99: each number is its own maze, built the first time you arrive
   if(E.phase!=='idle')return;
   d=Math.round(d);if(!isFinite(d)||d===floorNo||Math.abs(d)>99)return;
   const c=carOfPlayer();if(!c)return;
-  setAuto(null);
+  if(!keepAuto)setAuto(null);
   if(!LV)mazeCar=c;
   E.car=c;E.from=floorNo;E.dest=d;E.phase='closing';E.t=0;E.door=0;
   elevSound('close');
 }
 const ride=dir=>rideTo(floorNo+dir);
+let autoRode=false; // set after the auto walker takes a ride, until it has walked out of the car again (so it does not ride back and forth forever)
+function autoRide(){
+  const o=[];for(let d=-10;d<=10;d++){const f=floorNo+d;if(d&&Math.abs(f)<=99)o.push(f)}
+  autoRode=true;rideTo(o[(Math.random()*o.length)|0],true);
+}
 function placeInCar(c){P.x=c.cx+.5;P.y=c.cy+.5;P.a=Math.atan2(-c.fy,-c.fx)}
 function arrive(){
   const d=E.dest;
@@ -2691,6 +2766,7 @@ function arrive(){
     LV=null;floorNo=d;E.car=mazeCar;
   }else{LV=levels.get(d)||buildLevel(d);floorNo=d;E.car=LV.car}
   SWP=LV?0:swapChance(d);
+  path=[];stuck=0; // the auto walker's route belonged to the floor it left
   placeInCar(E.car);
 }
 function elevTick(dt){
@@ -2701,7 +2777,7 @@ function elevTick(dt){
   SHK=0;
   if(E.phase==='closing'){
     E.door=Math.min(1,E.t/.9);
-    if(E.t>=.9){E.phase='riding';E.t=0;E.ride=2+.5*Math.min(4,Math.abs(E.dest-E.from));elevSound('hum',E.ride)}
+    if(E.t>=.9){E.phase='riding';E.t=0;E.ride=ELEV_BASE+ELEV_FLOOR*Math.abs(E.dest-E.from);elevSound('hum',E.ride)}
   }else if(E.phase==='riding'){
     E.door=1;if(Math.random()<.3)SHK=Math.random()<.5?-1:1;
     if(E.t>=E.ride){arrive();E.phase='opening';E.t=0;elevSound('ding')}
